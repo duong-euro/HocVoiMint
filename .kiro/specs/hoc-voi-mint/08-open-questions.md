@@ -15,7 +15,7 @@
 
 | ID | Question | Type | Blocking? | Owner | Notes |
 |----|----------|------|-----------|-------|-------|
-| Q-07 | Có cần lưu tiến độ lâu dài không? | Product | No | duong-euro | Hiện chỉ session stats. Có thể thêm localStorage hoặc backend sau |
+| Q-07 | Có cần lưu tiến độ lâu dài không? | Product | No | duong-euro | Đã lưu trên thiết bị bằng localStorage (D-10). Còn mở: đồng bộ giữa các thiết bị |
 | Q-08 | Có cần thêm loại câu hỏi mới? | Product | No | duong-euro | Hiện có MC + input_number. Có thể thêm drag-drop, matching, etc. |
 | Q-09 | Có cần gamification? | Product | No | duong-euro | Huy hiệu, streak, leaderboard — deferred |
 | Q-10 | Nội dung Toán đã chính xác 100% chưa? | Content | No | duong-euro | Cần review bởi người có kiến thức Toán lớp 3 |

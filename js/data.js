@@ -13,6 +13,9 @@ const APP_DATA = {
     todayCompleted: 0,
     todayCorrect: 0,
     todayTotal: 0,
+    todayDate: "", // ngày (YYYY-MM-DD) mà các số today* thuộc về
+    totalCorrect: 0,
+    totalAnswered: 0,
     recentResults: [],
     badges: []
   },

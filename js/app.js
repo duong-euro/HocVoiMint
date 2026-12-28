@@ -6,7 +6,6 @@
 // ========== STATE ==========
 const state = {
   screen: "home",
-  prevScreen: null,
   profile: { ...APP_DATA.profile },
   // Quiz state
   quizMode: null, // "topic" | "exam" | "random"
@@ -23,7 +22,7 @@ const state = {
   consecutiveCorrect: 0,
   consecutiveWrong: 0,
   currentDifficulty: "easy",
-  // Progress tracking (session)
+  // Progress tracking (persisted in localStorage)
   progress: {},  // { lessonId: { started: bool, completed: bool, correct: n, total: n } }
   topicProgress: {}, // { topicId: { correct: n, total: n } }
   // Result
@@ -38,18 +37,64 @@ function ls(key, val) {
   try {
     if (val === undefined) return localStorage.getItem(key);
     localStorage.setItem(key, val);
+    return true;
   } catch(e) { return null; }
 }
 
+function lsObject(key) {
+  try {
+    const data = JSON.parse(ls(key));
+    return data && typeof data === "object" ? data : null;
+  } catch(e) { return null; }
+}
+
+// Escape text that comes from users or imported files before putting it in HTML
+function esc(text) {
+  return String(text).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function getToday() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
 function getProfile() {
-  const saved = ls("mint-profile");
+  const saved = lsObject("mint-profile");
   if (saved) {
-    try { Object.assign(state.profile, JSON.parse(saved)); } catch(e) {}
+    Object.assign(state.profile, saved);
+    // Older profiles never reset the today* counters, so they hold lifetime totals
+    if (saved.todayDate === undefined) {
+      state.profile.totalCorrect = saved.todayCorrect || 0;
+      state.profile.totalAnswered = saved.todayTotal || 0;
+    }
   }
+  resetTodayIfNewDay();
+}
+
+function resetTodayIfNewDay() {
+  const today = getToday();
+  if (state.profile.todayDate === today) return;
+  state.profile.todayDate = today;
+  state.profile.todayCompleted = 0;
+  state.profile.todayCorrect = 0;
+  state.profile.todayTotal = 0;
+  saveProfile();
 }
 
 function saveProfile() {
   ls("mint-profile", JSON.stringify(state.profile));
+}
+
+function loadProgress() {
+  const saved = lsObject("mint-progress");
+  if (!saved) return;
+  state.progress = saved.progress || {};
+  state.topicProgress = saved.topicProgress || {};
+}
+
+function saveProgress() {
+  ls("mint-progress", JSON.stringify({ progress: state.progress, topicProgress: state.topicProgress }));
 }
 
 function getNickname() {
@@ -113,22 +158,18 @@ function toggleTheme() {
 }
 
 // ========== NAVIGATION ==========
+// "Quay lại" always goes to the parent screen, never into a quiz that was left
+const PARENT_SCREEN = { mode: "home", topics: "mode", exams: "mode" };
+
 function go(screen) {
-  state.prevScreen = state.screen;
+  if (screen !== "quiz") clearInterval(state.quizTimerInterval);
   state.screen = screen;
   render();
   window.scrollTo(0, 0);
 }
 
 function goBack() {
-  if (state.prevScreen) {
-    state.screen = state.prevScreen;
-    state.prevScreen = null;
-  } else {
-    state.screen = "home";
-  }
-  render();
-  window.scrollTo(0, 0);
+  go(PARENT_SCREEN[state.screen] || "home");
 }
 
 // ========== ICONS ==========
@@ -163,6 +204,7 @@ function ic(name) { return '<span class="ic">' + (IC[name] || '') + '</span>'; }
 
 // ========== RENDER ENGINE ==========
 function render() {
+  resetTodayIfNewDay();
   const app = document.getElementById("app");
   const renderers = {
     home: renderHome,
@@ -243,6 +285,7 @@ function handleAction(el) {
     case "review-wrong": reviewWrong(); break;
     case "go-home": go("home"); break;
     case "go-back": goBack(); break;
+    case "clear-imported": clearImportedQuestions(); break;
   }
 }
 
@@ -273,7 +316,7 @@ function renderModal() {
   return '<div class="modal-overlay" data-action="close-modal">' +
     '<div class="modal-box" onclick="event.stopPropagation()">' +
     '<h3>Đặt biệt danh cho bé</h3>' +
-    '<input id="nickname-input" type="text" class="modal-input" placeholder="Nhập biệt danh..." value="' + (state.profile.nickname || '') + '" maxlength="20">' +
+    '<input id="nickname-input" type="text" class="modal-input" placeholder="Nhập biệt danh..." value="' + esc(state.profile.nickname || '') + '" maxlength="20">' +
     '<div class="modal-actions">' +
     '<button class="btn btn-outline btn-sm" data-action="close-modal">Hủy</button>' +
     '<button class="btn btn-primary btn-sm" data-action="save-nickname">Lưu</button>' +
@@ -292,10 +335,10 @@ function renderHome() {
   h += '<div class="home-greeting">';
   h += '<div class="greeting-row">';
   h += '<div><p class="greeting-hi">Chào bé ' + ic("sprout") + '</p>';
-  h += '<h2 class="greeting-name">' + nick + '</h2>';
+  h += '<h2 class="greeting-name">' + esc(nick) + '</h2>';
   h += '<p class="greeting-sub">Tiếp tục hành trình học toán nào!</p></div>';
   h += '<button class="avatar-circle" style="background:' + state.profile.avatarColor + '" data-action="set-nickname" aria-label="Đổi biệt danh">';
-  h += nick.charAt(0).toUpperCase();
+  h += esc(nick.charAt(0).toUpperCase());
   h += '</button></div></div>';
 
   // Journey card
@@ -411,7 +454,7 @@ function renderExams() {
     exams.forEach(ex => {
       h += '<div class="exam-card card">';
       h += '<div class="exam-info"><h4>' + ex.title + '</h4>';
-      h += '<div class="exam-meta">' + ex.questionCount + ' câu · ' + ic("clock") + ' ' + ex.duration + ' phút</div></div>';
+      h += '<div class="exam-meta">' + APP_DATA.examQuestions[ex.id].length + ' câu · ' + ic("clock") + ' ' + ex.duration + ' phút</div></div>';
       h += '<button class="btn btn-cta btn-sm" data-action="start-exam" data-value="' + ex.id + '">' + ic("play") + ' Làm</button>';
       h += '</div>';
     });
@@ -441,6 +484,7 @@ function startTopicQuiz(topicId) {
     if (!state.progress[l.id]) state.progress[l.id] = { started: false, completed: false, correct: 0, total: 0 };
     state.progress[l.id].started = true;
   });
+  saveProgress();
   go("quiz");
 }
 
@@ -487,13 +531,21 @@ function startRandomQuiz() {
   go("quiz");
 }
 
+const DIFFICULTIES = ["easy", "medium", "hard"];
+
+// Shuffled questions, closest to the current difficulty first
 function selectAdaptiveQuestions(pool, count) {
-  const diff = state.currentDifficulty;
-  // Prioritize current difficulty, fill with others
-  const preferred = pool.filter(q => q.difficulty === diff);
-  const others = pool.filter(q => q.difficulty !== diff);
-  const shuffled = [...shuffleArray(preferred), ...shuffleArray(others)];
-  return shuffled.slice(0, count);
+  const level = DIFFICULTIES.indexOf(state.currentDifficulty);
+  const distance = q => Math.abs(DIFFICULTIES.indexOf(q.difficulty) - level);
+  return shuffleArray(pool).sort((a, b) => distance(a) - distance(b)).slice(0, count);
+}
+
+// Re-pick the questions not yet shown so they follow the current difficulty
+function adaptRemainingQuestions() {
+  const seen = state.quizQuestions.slice(0, state.quizIndex + 1);
+  const unseen = APP_DATA.questions.filter(q => !seen.includes(q));
+  const remaining = state.quizQuestions.length - seen.length;
+  state.quizQuestions = [...seen, ...selectAdaptiveQuestions(unseen, remaining)];
 }
 
 function formatTime(sec) {
@@ -518,6 +570,8 @@ function renderQuiz() {
   } else if (state.quizMode === "exam") {
     const ex = APP_DATA.exams.find(e => e.id === state.quizExamId);
     label = ex ? ex.title : "Đề ôn thi";
+  } else if (state.quizMode === "review") {
+    label = "Ôn phần sai";
   } else {
     label = "Luyện ngẫu nhiên";
   }
@@ -540,10 +594,9 @@ function renderQuiz() {
   // Question
   h += '<div class="card q-card">';
   h += '<div class="q-number">' + (idx + 1) + '</div>';
-  h += '<div class="q-text">' + q.question + '</div>';
+  h += '<div class="q-text">' + esc(q.question) + '</div>';
 
   if (q.type === "multiple-choice") {
-    const labels = ["A", "B", "C", "D"];
     h += '<div class="choices">';
     q.options.forEach((opt, i) => {
       let cls = "choice-btn";
@@ -555,14 +608,13 @@ function renderQuiz() {
         cls += " selected";
       }
       h += '<button class="' + cls + '" data-action="select-choice" data-value="' + i + '">';
-      h += '<span class="choice-lbl">' + labels[i] + '</span><span>' + opt + '</span></button>';
+      h += '<span class="choice-lbl">' + String.fromCharCode(65 + i) + '</span><span>' + esc(opt) + '</span></button>';
     });
     h += '</div>';
   } else {
     let cls = "input-answer";
     if (state.quizChecked) {
-      const val = state.quizAnswers[idx];
-      cls += (val !== null && String(val).trim() === String(q.correctAnswer)) ? " correct" : " wrong";
+      cls += isAnswerCorrect(q, state.quizAnswers[idx]) ? " correct" : " wrong";
     }
     const dis = state.quizChecked ? ' disabled' : '';
     const val = state.quizAnswers[idx] !== null ? state.quizAnswers[idx] : '';
@@ -585,6 +637,12 @@ function renderQuiz() {
   h += '</div>';
 
   return h;
+}
+
+function isAnswerCorrect(q, answer) {
+  if (answer === null) return false;
+  if (q.type === "multiple-choice") return q.options[answer] === q.correctAnswer;
+  return Number(answer) === Number(q.correctAnswer);
 }
 
 function selectChoice(i) {
@@ -610,12 +668,7 @@ function checkAnswer() {
   state.quizChecked = true;
 
   // Check correctness
-  let correct = false;
-  if (q.type === "multiple-choice") {
-    correct = q.options[state.quizAnswers[idx]] === q.correctAnswer;
-  } else {
-    correct = String(state.quizAnswers[idx]).trim() === String(q.correctAnswer);
-  }
+  const correct = isAnswerCorrect(q, state.quizAnswers[idx]);
 
   // Adaptive difficulty
   if (correct) {
@@ -627,7 +680,7 @@ function checkAnswer() {
     state.consecutiveWrong++;
     state.consecutiveCorrect = 0;
     if (state.consecutiveWrong >= 2) state.currentDifficulty = "easy";
-    else if (state.consecutiveWrong >= 1) state.currentDifficulty = "medium";
+    else if (state.currentDifficulty === "hard") state.currentDifficulty = "medium";
   }
 
   render();
@@ -641,9 +694,9 @@ function checkAnswer() {
     const msg = msgs[Math.floor(Math.random() * msgs.length)];
     fb.className = "feedback show " + (correct ? "correct" : "wrong");
     let fbHtml = '<div class="fb-header">' + ic(correct ? "check" : "x") + ' ' + msg + '</div>';
-    fbHtml += '<div class="fb-explain">' + q.explanation + '</div>';
+    fbHtml += '<div class="fb-explain">' + esc(q.explanation) + '</div>';
     if (!correct && q.hint) {
-      fbHtml += '<div class="fb-hint">' + ic("sprout") + ' Gợi ý: ' + q.hint + '</div>';
+      fbHtml += '<div class="fb-hint">' + ic("sprout") + ' Gợi ý: ' + esc(q.hint) + '</div>';
     }
     fb.innerHTML = fbHtml;
   }
@@ -651,6 +704,7 @@ function checkAnswer() {
 
 function nextQuestion() {
   if (state.quizIndex < state.quizQuestions.length - 1) {
+    if (state.quizMode === "random") adaptRemainingQuestions();
     state.quizIndex++;
     state.quizChecked = false;
     render();
@@ -665,14 +719,10 @@ function finishQuiz() {
   let correct = 0;
   const wrongList = [];
   const topicStats = {};
+  const lessonStats = {};
 
   qs.forEach((q, i) => {
-    let isCorrect = false;
-    if (q.type === "multiple-choice") {
-      isCorrect = q.options[state.quizAnswers[i]] === q.correctAnswer;
-    } else {
-      isCorrect = String(state.quizAnswers[i]).trim() === String(q.correctAnswer);
-    }
+    const isCorrect = isAnswerCorrect(q, state.quizAnswers[i]);
     if (isCorrect) correct++;
     else wrongList.push({ question: q, userAnswer: state.quizAnswers[i], index: i });
 
@@ -680,6 +730,10 @@ function finishQuiz() {
     if (!topicStats[q.topicId]) topicStats[q.topicId] = { correct: 0, total: 0 };
     topicStats[q.topicId].total++;
     if (isCorrect) topicStats[q.topicId].correct++;
+
+    if (!lessonStats[q.lessonId]) lessonStats[q.lessonId] = { correct: 0, total: 0 };
+    lessonStats[q.lessonId].total++;
+    if (isCorrect) lessonStats[q.lessonId].correct++;
   });
 
   // Update progress
@@ -694,18 +748,23 @@ function finishQuiz() {
   state.profile.todayCorrect += correct;
   state.profile.todayTotal += qs.length;
   state.profile.totalCompleted++;
+  state.profile.totalCorrect += correct;
+  state.profile.totalAnswered += qs.length;
   saveProfile();
 
-  // Mark lessons completed if topic quiz
+  // A lesson is completed when at least half of its questions in this quiz are correct
   if (state.quizMode === "topic" && state.quizTopicId) {
     const lessons = APP_DATA.lessons.filter(l => l.topicId === state.quizTopicId);
     lessons.forEach(l => {
-      if (!state.progress[l.id]) state.progress[l.id] = { started: true, completed: false, correct: 0, total: 0 };
-      state.progress[l.id].completed = true;
-      state.progress[l.id].correct += correct;
-      state.progress[l.id].total += qs.length;
+      const s = lessonStats[l.id];
+      if (!s) return;
+      const p = state.progress[l.id];
+      p.correct += s.correct;
+      p.total += s.total;
+      if (s.correct / s.total >= 0.5) p.completed = true;
     });
   }
+  saveProgress();
 
   state.lastResult = {
     correct, total: qs.length,
@@ -727,13 +786,18 @@ function quitQuiz() {
 function retryQuiz() {
   if (state.quizMode === "topic" && state.quizTopicId) startTopicQuiz(state.quizTopicId);
   else if (state.quizMode === "exam" && state.quizExamId) startExamQuiz(state.quizExamId);
+  else if (state.quizMode === "review") startReview(state.quizQuestions);
   else startRandomQuiz();
 }
 
 function reviewWrong() {
   if (!state.reviewQuestions.length) return go("home");
+  startReview(state.reviewQuestions);
+}
+
+function startReview(questions) {
   state.quizMode = "review";
-  state.quizQuestions = [...state.reviewQuestions];
+  state.quizQuestions = [...questions];
   state.quizIndex = 0;
   state.quizAnswers = new Array(state.quizQuestions.length).fill(null);
   state.quizChecked = false;
@@ -782,10 +846,10 @@ function renderResult() {
       if (q.type === "multiple-choice") userAns = w.userAnswer !== null ? q.options[w.userAnswer] : "(chưa chọn)";
       else userAns = w.userAnswer !== null ? w.userAnswer : "(chưa nhập)";
       h += '<div class="card wrong-card">';
-      h += '<div class="wrong-q">' + q.question + '</div>';
-      h += '<div class="wrong-detail">Con chọn: ' + userAns + '</div>';
-      h += '<div class="wrong-detail">Đáp án: <strong>' + q.correctAnswer + '</strong></div>';
-      h += '<div class="wrong-explain">' + q.explanation + '</div>';
+      h += '<div class="wrong-q">' + esc(q.question) + '</div>';
+      h += '<div class="wrong-detail">Con chọn: ' + esc(userAns) + '</div>';
+      h += '<div class="wrong-detail">Đáp án: <strong>' + esc(q.correctAnswer) + '</strong></div>';
+      h += '<div class="wrong-explain">' + esc(q.explanation) + '</div>';
       h += '</div>';
     });
     h += '</div>';
@@ -812,8 +876,8 @@ function renderProgress() {
   let h = '<h2 class="screen-title">' + ic("chart") + ' Tiến bộ học tập</h2>';
 
   // Overview stats
-  const totalDone = state.profile.todayTotal;
-  const totalCorrect = state.profile.todayCorrect;
+  const totalDone = state.profile.totalAnswered;
+  const totalCorrect = state.profile.totalCorrect;
   const avgPct = totalDone > 0 ? Math.round(totalCorrect / totalDone * 100) : 0;
 
   h += '<div class="progress-stats">';
@@ -863,8 +927,8 @@ function renderProgress() {
 function renderProfile() {
   const nick = getNickname();
   let h = '<div class="profile-header">';
-  h += '<div class="profile-avatar" style="background:' + state.profile.avatarColor + '">' + nick.charAt(0).toUpperCase() + '</div>';
-  h += '<h2>' + nick + '</h2>';
+  h += '<div class="profile-avatar" style="background:' + state.profile.avatarColor + '">' + esc(nick.charAt(0).toUpperCase()) + '</div>';
+  h += '<h2>' + esc(nick) + '</h2>';
   h += '<button class="btn btn-outline btn-sm" data-action="set-nickname">' + ic("edit") + ' Đổi biệt danh</button>';
   h += '</div>';
 
@@ -893,11 +957,11 @@ function renderProfile() {
   }
   h += '</div>';
 
-  // Week stats
-  h += '<div class="profile-section"><h3 class="section-title">' + ic("chart") + ' Thành tích tuần</h3>';
+  // Lifetime stats
+  h += '<div class="profile-section"><h3 class="section-title">' + ic("chart") + ' Tổng thành tích</h3>';
   h += '<div class="stats-row">';
   h += '<div class="stat-chip"><span class="stat-num">' + state.profile.totalCompleted + '</span><span class="stat-lbl">Bài xong</span></div>';
-  h += '<div class="stat-chip"><span class="stat-num">' + state.profile.todayCorrect + '</span><span class="stat-lbl">Câu đúng</span></div>';
+  h += '<div class="stat-chip"><span class="stat-num">' + state.profile.totalCorrect + '</span><span class="stat-lbl">Câu đúng</span></div>';
   h += '</div></div>';
 
   // Color picker
@@ -930,9 +994,10 @@ function renderProfile() {
   h += '</div></details>';
   h += '</div>';
   // Show imported count
-  const imported = state.importedCount || 0;
+  const imported = getImportedQuestions().length;
   if (imported > 0) {
-    h += '<div class="upload-result">' + ic("check") + ' Đã thêm ' + imported + ' câu hỏi. Tổng: ' + APP_DATA.questions.length + ' câu.</div>';
+    h += '<div class="upload-result">' + ic("check") + ' Đang có ' + imported + ' câu đã nhập. Tổng: ' + APP_DATA.questions.length + ' câu.</div>';
+    h += '<button class="btn btn-outline btn-sm" style="margin-top:10px" data-action="clear-imported">' + ic("trash") + ' Xóa câu đã nhập</button>';
   }
   h += '</div>';
 
@@ -963,65 +1028,77 @@ function handleFileUpload(file) {
       error = "Lỗi đọc file: " + err.message;
     }
 
-    const statusEl = document.getElementById("upload-status");
+    if (!error && questions.length === 0) error = "Không tìm thấy câu hỏi hợp lệ trong file.";
     if (error) {
-      if (statusEl) {
-        statusEl.innerHTML = '<div class="upload-error">' + ic("x") + ' ' + error + '</div>';
-      }
+      showUploadStatus(uploadMessage("error", "x", error));
       return;
     }
 
-    if (questions.length === 0) {
-      if (statusEl) {
-        statusEl.innerHTML = '<div class="upload-error">' + ic("x") + ' Không tìm thấy câu hỏi hợp lệ trong file.</div>';
-      }
-      return;
+    const { added, duplicates, errors } = addImportedQuestions(questions);
+    const saved = added === 0 || saveImportedQuestions();
+
+    let msg = "";
+    if (added > 0) msg += uploadMessage("success", "check", "Đã thêm " + added + " câu hỏi thành công!");
+    if (!saved) msg += uploadMessage("warn", "x", "Không lưu được trên thiết bị này, câu mới sẽ mất khi tải lại trang.");
+    if (duplicates > 0) msg += uploadMessage("warn", "x", "Bỏ qua " + duplicates + " câu trùng id với câu đã có.");
+    if (errors.length > 0) {
+      msg += uploadMessage("warn", "x", errors.length + " câu bị lỗi: " + errors.slice(0, 3).join("; ") + (errors.length > 3 ? "..." : ""));
     }
-
-    // Validate and add questions
-    const valid = [];
-    const errors = [];
-    questions.forEach((q, i) => {
-      const v = validateQuestion(q, i);
-      if (v.ok) {
-        valid.push(v.question);
-      } else {
-        errors.push(v.error);
-      }
-    });
-
-    // Add valid questions to APP_DATA
-    valid.forEach(q => {
-      // Avoid duplicate IDs
-      if (!APP_DATA.questions.find(existing => existing.id === q.id)) {
-        APP_DATA.questions.push(q);
-      }
-    });
-
-    // Also add to exam questions if examId is specified
-    valid.forEach(q => {
-      if (q.examId && APP_DATA.examQuestions[q.examId]) {
-        if (!APP_DATA.examQuestions[q.examId].includes(q.id)) {
-          APP_DATA.examQuestions[q.examId].push(q.id);
-        }
-      }
-    });
-
-    state.importedCount = (state.importedCount || 0) + valid.length;
-
-    if (statusEl) {
-      let msg = '<div class="upload-success">' + ic("check") + ' Đã thêm ' + valid.length + ' câu hỏi thành công!</div>';
-      if (errors.length > 0) {
-        msg += '<div class="upload-warn">' + ic("x") + ' ' + errors.length + ' câu bị lỗi: ' + errors.slice(0, 3).join("; ") + (errors.length > 3 ? "..." : "") + '</div>';
-      }
-      statusEl.innerHTML = msg;
-    }
-
-    // Re-render after short delay
-    setTimeout(() => render(), 1500);
+    showUploadStatus(msg);
   };
 
   reader.readAsText(file, 'UTF-8');
+}
+
+function uploadMessage(kind, icon, text) {
+  return '<div class="upload-' + kind + '">' + ic(icon) + ' <span>' + esc(text) + '</span></div>';
+}
+
+function showUploadStatus(html) {
+  if (state.screen !== "profile") return;
+  render();
+  const statusEl = document.getElementById("upload-status");
+  if (statusEl) statusEl.innerHTML = html;
+}
+
+function getImportedQuestions() {
+  return APP_DATA.questions.filter(q => q.imported);
+}
+
+function addImportedQuestions(rawQuestions) {
+  const result = { added: 0, duplicates: 0, errors: [] };
+  rawQuestions.forEach((raw, i) => {
+    const v = validateQuestion(raw, i);
+    if (!v.ok) { result.errors.push(v.error); return; }
+    const q = v.question;
+    if (APP_DATA.questions.some(existing => existing.id === q.id)) { result.duplicates++; return; }
+    q.imported = true;
+    APP_DATA.questions.push(q);
+    const examIds = APP_DATA.examQuestions[q.examId];
+    if (Array.isArray(examIds)) examIds.push(q.id);
+    result.added++;
+  });
+  return result;
+}
+
+function saveImportedQuestions() {
+  return ls("mint-questions", JSON.stringify(getImportedQuestions())) === true;
+}
+
+function loadImportedQuestions() {
+  const saved = lsObject("mint-questions");
+  if (Array.isArray(saved)) addImportedQuestions(saved);
+}
+
+function clearImportedQuestions() {
+  const ids = getImportedQuestions().map(q => q.id);
+  if (!confirm("Xóa " + ids.length + " câu hỏi đã nhập?")) return;
+  APP_DATA.questions = APP_DATA.questions.filter(q => !q.imported);
+  Object.keys(APP_DATA.examQuestions).forEach(examId => {
+    APP_DATA.examQuestions[examId] = APP_DATA.examQuestions[examId].filter(id => !ids.includes(id));
+  });
+  saveImportedQuestions();
+  render();
 }
 
 function parseJSON(content) {
@@ -1084,51 +1161,46 @@ function parseCSVLine(line) {
 }
 
 function validateQuestion(q, index) {
-  const required = ['id', 'topicId', 'type', 'question', 'correctAnswer'];
-  for (const field of required) {
-    if (!q[field] || String(q[field]).trim() === '') {
-      return { ok: false, error: 'Dòng ' + (index + 1) + ': thiếu trường "' + field + '"' };
-    }
+  const fail = reason => ({ ok: false, error: 'Dòng ' + (index + 1) + ': ' + reason });
+  if (!q || typeof q !== 'object') return fail('không phải câu hỏi hợp lệ');
+
+  const text = field => q[field] === undefined || q[field] === null ? '' : String(q[field]).trim();
+  for (const field of ['id', 'topicId', 'type', 'question', 'correctAnswer']) {
+    if (!text(field)) return fail('thiếu trường "' + field + '"');
   }
 
-  // Validate type
-  const type = String(q.type).trim();
-  if (type !== 'multiple-choice' && type !== 'input') {
-    return { ok: false, error: 'Dòng ' + (index + 1) + ': type phải là "multiple-choice" hoặc "input"' };
+  if (!APP_DATA.topics.some(t => t.id === text('topicId'))) {
+    return fail('topicId "' + text('topicId') + '" không tồn tại');
   }
 
-  // Validate options for multiple-choice
+  const type = text('type');
+  const correctAnswer = text('correctAnswer');
+  let options = [];
   if (type === 'multiple-choice') {
-    if (!q.options || (Array.isArray(q.options) && q.options.length < 2)) {
-      return { ok: false, error: 'Dòng ' + (index + 1) + ': multiple-choice cần ít nhất 2 options' };
-    }
-  }
-
-  // Validate difficulty
-  const diff = String(q.difficulty || 'easy').trim();
-  if (!['easy', 'medium', 'hard'].includes(diff)) {
-    q.difficulty = 'easy';
+    const raw = Array.isArray(q.options) ? q.options : text('options').split('|');
+    options = raw.map(o => String(o).trim()).filter(Boolean);
+    if (options.length < 2) return fail('multiple-choice cần ít nhất 2 options');
+    if (!options.includes(correctAnswer)) return fail('correctAnswer không nằm trong options');
+  } else if (type === 'input') {
+    if (!Number.isFinite(Number(correctAnswer))) return fail('câu dạng input cần correctAnswer là số');
+  } else {
+    return fail('type phải là "multiple-choice" hoặc "input"');
   }
 
   // Build clean question object
   const clean = {
-    id: String(q.id).trim(),
-    topicId: String(q.topicId).trim(),
-    lessonId: q.lessonId ? String(q.lessonId).trim() : '',
+    id: text('id'),
+    topicId: text('topicId'),
+    lessonId: text('lessonId'),
     type: type,
-    difficulty: diff,
-    question: String(q.question).trim(),
-    correctAnswer: String(q.correctAnswer).trim(),
-    explanation: q.explanation ? String(q.explanation).trim() : '',
-    hint: q.hint ? String(q.hint).trim() : ''
+    difficulty: DIFFICULTIES.includes(text('difficulty')) ? text('difficulty') : 'easy',
+    question: text('question'),
+    correctAnswer: correctAnswer,
+    explanation: text('explanation'),
+    hint: text('hint')
   };
-
-  if (type === 'multiple-choice') {
-    clean.options = Array.isArray(q.options) ? q.options.map(o => String(o).trim()) : [];
-  }
-
-  // Optional examId
-  if (q.examId) clean.examId = String(q.examId).trim();
+  if (type === 'multiple-choice') clean.options = options;
+  if (text('examId')) clean.examId = text('examId');
 
   return { ok: true, question: clean };
 }
@@ -1136,6 +1208,8 @@ function validateQuestion(q, index) {
 // ========== INIT ==========
 function initApp() {
   getProfile();
+  loadProgress();
+  loadImportedQuestions();
   initTheme();
   render();
 

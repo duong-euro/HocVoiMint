@@ -44,7 +44,7 @@ Watch for:
 ## 6. Rollback Plan
 - How to stop: Không cần — static site, không có side effects
 - How to revert code: `git revert HEAD` hoặc `git reset --hard <commit>`
-- How to reset data: Không có persistent data
+- How to reset data: Xóa dữ liệu trang trong trình duyệt (các khóa localStorage bắt đầu bằng `mint-`)
 - Who decides: duong-euro
 
 ## 7. Post-Release Checks
@@ -53,7 +53,7 @@ Watch for:
 - Next session: Verify theme persistence
 
 ## 8. Known Limitations
-- Không lưu tiến độ học tập (chỉ session stats)
+- Tiến độ và câu hỏi đã nhập chỉ lưu trong localStorage của trình duyệt: không đồng bộ giữa các thiết bị, mất khi xóa dữ liệu trang
 - Cần internet để load Google Fonts (fallback to system font)
 - GitHub Pages có thể cache 5-10 phút sau push
 - Không có offline mode
