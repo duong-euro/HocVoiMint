@@ -25,7 +25,8 @@ Single-page app thuần HTML/CSS/JS, không framework. Dữ liệu câu hỏi l�
 ```
 index.html          ← Entry point, navbar, bottom nav
 ├── css/styles.css  ← Toàn bộ CSS, theme variables, Claymorphism
-├── js/data.js      ← Data layer: TOPICS, LESSONS, EXAMS, QUESTIONS
+├── js/data.js      ← Data layer: môn Toán 3 và hàm addCourse()
+├── js/data-grade4.js ← Đề cương HK1 Tin học 4, Công nghệ 4
 └── js/app.js       ← App logic: state, navigation, rendering, quiz engine
 ```
 
@@ -105,6 +106,21 @@ index.html          ← Entry point, navbar, bottom nav
   theme: "light" | "dark"
 }
 ```
+
+### Thêm một đề cương mới
+Tạo file `js/data-<tên>.js`, nạp trong `index.html` sau `data.js` và trước `app.js`, rồi gọi:
+```javascript
+addCourse({
+  id: "khoa-hoc-4", grade: 4, name: "Khoa học 4",
+  topics: [{
+    id: "kh-1", name, icon, color, desc,          // icon: khóa trong IC của app.js
+    notes: [{ question, answer: ["dòng 1"], extra: true }], // extra: đề cương không ghi đáp án
+    questions: [{ id: "kh-1-01", type, difficulty, question, options, correctAnswer, explanation, hint }]
+  }],
+  exams: [{ id: "kh-de-1", title, semester: 1, duration: 20, questionIds: ["kh-1-01"] }]
+});
+```
+Id của môn, bài, câu hỏi và đề phải khác nhau trên toàn app. App tự hiện môn mới ở trang chủ.
 
 ## 5. State Machine
 

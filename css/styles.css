@@ -309,6 +309,19 @@ h2 { font-size: 1.35rem; } h3 { font-size: 1.1rem; }
   .bottom-nav { bottom:calc(8px + env(safe-area-inset-bottom)); }
 }
 
+/* ===== COURSES & OUTLINE NOTES ===== */
+.course-row { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
+.course-chip { flex:1 1 auto; min-height:44px; padding:8px 14px; border-radius:var(--r-full); border:2px solid var(--border); background:var(--card); color:var(--text); font-family:var(--font); font-size:0.9rem; font-weight:800; cursor:pointer; box-shadow:var(--shadow-sm); }
+.course-chip.active { background:var(--primary-dark); border-color:var(--primary-dark); color:#FFF; }
+.course-chip:focus-visible, .note-card summary:focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
+.study-sub { color:var(--muted); font-weight:600; margin:-8px 0 16px; line-height:1.5; }
+.note-card { padding:0; margin-bottom:12px; }
+.note-card summary { padding:16px 18px; min-height:52px; font-weight:800; line-height:1.45; cursor:pointer; border-radius:var(--r-lg); }
+.note-card summary::marker { color:var(--primary); }
+.note-answer { list-style:none; padding:0 18px 16px; line-height:1.6; }
+.note-answer li { padding:8px 0; border-top:1px solid var(--border); overflow-wrap:anywhere; }
+.note-extra { padding:0 18px 14px; font-size:0.82rem; font-weight:700; color:var(--muted); }
+
 /* ===== UPLOAD ===== */
 .upload-desc { font-size:0.85rem; color:var(--muted); margin-bottom:12px; }
 .upload-area { position:relative; border:3px dashed var(--border); border-radius:var(--r-lg); padding:24px 16px; text-align:center; transition:border-color 0.2s, background 0.2s; margin-bottom:12px; }
@@ -322,6 +335,7 @@ h2 { font-size: 1.35rem; } h3 { font-size: 1.1rem; }
 .format-guide summary { cursor:pointer; font-weight:700; padding:8px 0; }
 .format-content { padding:10px 0; line-height:1.7; }
 .format-content p { margin-bottom:6px; }
+.format-content ul { list-style:none; margin-bottom:10px; }
 .format-content code { background:var(--border); padding:2px 6px; border-radius:4px; font-size:0.75rem; word-break:break-all; }
 .upload-status { margin-bottom:12px; }
 .upload-success { padding:12px 16px; border-radius:var(--r-md); background:#ECFDF5; color:#065F46; font-weight:700; font-size:0.88rem; display:flex; align-items:center; gap:6px; border:2px solid #A7F3D0; margin-bottom:8px; }

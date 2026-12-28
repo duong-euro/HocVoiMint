@@ -1,6 +1,6 @@
 /* ============================================
    HỌC VỚI MINT — App Logic v2
-   8 screens, adaptive difficulty, progress tracking
+   9 screens, multiple courses, adaptive difficulty, progress tracking
    ============================================ */
 
 // ========== STATE ==========
@@ -9,6 +9,7 @@ const state = {
   profile: { ...APP_DATA.profile },
   // Quiz state
   quizMode: null, // "topic" | "exam" | "random"
+  studyTopicId: null, // topic open on the study screen
   quizTopicId: null,
   quizExamId: null,
   quizQuestions: [],
@@ -101,22 +102,49 @@ function getNickname() {
   return state.profile.nickname || "Học sinh chăm chỉ";
 }
 
-function getTotalQuestions() {
-  return APP_DATA.questions.length;
+function getCourse() {
+  return APP_DATA.courses.find(c => c.id === state.profile.courseId) || APP_DATA.courses[0];
+}
+
+function getTopic(topicId) {
+  return APP_DATA.topics.find(t => t.id === topicId);
+}
+
+function getCourseTopics() {
+  return APP_DATA.topics.filter(t => t.courseId === getCourse().id);
+}
+
+function getCourseExams() {
+  return APP_DATA.exams.filter(e => e.courseId === getCourse().id);
+}
+
+function isInCourse(item) {
+  return getTopic(item.topicId).courseId === getCourse().id;
+}
+
+function getCourseLessons() {
+  return APP_DATA.lessons.filter(isInCourse);
+}
+
+function getCourseQuestions() {
+  return APP_DATA.questions.filter(isInCourse);
+}
+
+function courseHasNotes() {
+  return getCourseTopics().some(t => t.notes);
 }
 
 function getTopicQuestions(topicId) {
   return APP_DATA.questions.filter(q => q.topicId === topicId);
 }
 
-function getLessonQuestions(lessonId) {
-  return APP_DATA.questions.filter(q => q.lessonId === lessonId);
+function countCourseLessons(status) {
+  return getCourseLessons().filter(l => state.progress[l.id] && state.progress[l.id][status]).length;
 }
 
 function getJourneyPercent() {
-  const total = APP_DATA.lessons.length;
-  const completed = Object.values(state.progress).filter(p => p.completed).length;
-  return total > 0 ? Math.round(completed / total * 100) : 0;
+  const total = getCourseLessons().length;
+  return total > 0 ? Math.round(countCourseLessons("completed") / total * 100) : 0;
 }
 
 function getTopicProgress(topicId) {
@@ -159,7 +187,7 @@ function toggleTheme() {
 
 // ========== NAVIGATION ==========
 // "Quay lại" always goes to the parent screen, never into a quiz that was left
-const PARENT_SCREEN = { mode: "home", topics: "mode", exams: "mode" };
+const PARENT_SCREEN = { mode: "home", topics: "mode", study: "topics", exams: "mode" };
 
 function go(screen) {
   if (screen !== "quiz") clearInterval(state.quizTimerInterval);
@@ -174,6 +202,10 @@ function goBack() {
 
 // ========== ICONS ==========
 const IC = {
+  monitor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
+  globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 0 20a15.3 15.3 0 0 1 0-20z"/></svg>',
+  search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+  folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
   home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
   chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
@@ -210,6 +242,7 @@ function render() {
     home: renderHome,
     mode: renderMode,
     topics: renderTopics,
+    study: renderStudy,
     exams: renderExams,
     quiz: renderQuiz,
     result: renderResult,
@@ -263,7 +296,7 @@ function bindEvents() {
 function updateNav() {
   document.querySelectorAll(".bnav-item").forEach(el => {
     el.classList.toggle("active", el.dataset.nav === state.screen ||
-      (el.dataset.nav === "learn" && ["mode","topics","exams"].includes(state.screen)));
+      (el.dataset.nav === "learn" && ["mode","topics","study","exams"].includes(state.screen)));
   });
 }
 
@@ -274,6 +307,8 @@ function handleAction(el) {
     case "set-nickname": openNicknameModal(); break;
     case "save-nickname": saveNickname(); break;
     case "close-modal": closeModal(); break;
+    case "select-course": selectCourse(v); break;
+    case "open-topic": openTopic(v); break;
     case "start-topic": startTopicQuiz(v); break;
     case "start-exam": startExamQuiz(v); break;
     case "start-random": startRandomQuiz(); break;
@@ -323,12 +358,39 @@ function renderModal() {
     '</div></div></div>';
 }
 
+// ========== COURSES ==========
+function selectCourse(courseId) {
+  state.profile.courseId = courseId;
+  state.currentDifficulty = "easy";
+  state.consecutiveCorrect = 0;
+  state.consecutiveWrong = 0;
+  saveProfile();
+  render();
+}
+
+function renderCoursePicker() {
+  const current = getCourse().id;
+  let h = '<div class="course-row" role="group" aria-label="Chọn môn học">';
+  APP_DATA.courses.forEach(c => {
+    const active = c.id === current;
+    h += '<button class="course-chip' + (active ? ' active' : '') + '" type="button" aria-pressed="' + active + '" data-action="select-course" data-value="' + c.id + '">' + c.name + '</button>';
+  });
+  return h + '</div>';
+}
+
+// Topics that come from an outline are studied first, others go straight to practice
+function openTopic(topicId) {
+  if (!getTopic(topicId).notes) return startTopicQuiz(topicId);
+  state.studyTopicId = topicId;
+  go("study");
+}
+
 // ========== SCREEN: HOME ==========
 function renderHome() {
   const nick = getNickname();
   const journey = getJourneyPercent();
-  const completed = Object.values(state.progress).filter(p => p.completed).length;
-  const started = Object.values(state.progress).filter(p => p.started).length;
+  const completed = countCourseLessons("completed");
+  const started = countCourseLessons("started");
   let h = '';
 
   // Greeting
@@ -336,14 +398,16 @@ function renderHome() {
   h += '<div class="greeting-row">';
   h += '<div><p class="greeting-hi">Chào bé ' + ic("sprout") + '</p>';
   h += '<h2 class="greeting-name">' + esc(nick) + '</h2>';
-  h += '<p class="greeting-sub">Tiếp tục hành trình học toán nào!</p></div>';
+  h += '<p class="greeting-sub">Hôm nay mình học môn nào?</p></div>';
   h += '<button class="avatar-circle" style="background:' + state.profile.avatarColor + '" data-action="set-nickname" aria-label="Đổi biệt danh">';
   h += esc(nick.charAt(0).toUpperCase());
   h += '</button></div></div>';
 
+  h += renderCoursePicker();
+
   // Journey card
   h += '<div class="journey-card">';
-  h += '<div class="journey-header">' + ic("target") + ' <span>Hành trình của bé</span></div>';
+  h += '<div class="journey-header">' + ic("target") + ' <span>Hành trình môn ' + getCourse().name + '</span></div>';
   h += '<div class="progress-bar-lg"><div class="progress-fill-lg" style="width:' + journey + '%"></div></div>';
   h += '<div class="journey-stats">';
   h += '<span>' + journey + '% hoàn thành</span>';
@@ -370,8 +434,8 @@ function renderHome() {
   if (suggestion) {
     h += '<div class="home-section">';
     h += '<h3 class="section-title">' + ic("sprout") + ' Bài nên học tiếp</h3>';
-    h += '<div class="suggestion-card card-click" data-action="start-topic" data-value="' + suggestion.topicId + '">';
-    const topic = APP_DATA.topics.find(t => t.id === suggestion.topicId);
+    h += '<div class="suggestion-card card-click" data-action="open-topic" data-value="' + suggestion.topicId + '">';
+    const topic = getTopic(suggestion.topicId);
     h += '<div class="sug-icon" style="background:' + (topic ? topic.color : '#3B82F6') + '">' + ic(topic ? topic.icon : 'book') + '</div>';
     h += '<div class="sug-info"><div class="sug-title">' + suggestion.title + '</div>';
     h += '<div class="sug-sub">' + (topic ? topic.name : '') + '</div></div>';
@@ -383,11 +447,12 @@ function renderHome() {
 }
 
 function getNextSuggestion() {
-  for (const lesson of APP_DATA.lessons) {
+  const lessons = getCourseLessons();
+  for (const lesson of lessons) {
     const p = state.progress[lesson.id];
     if (!p || !p.completed) return lesson;
   }
-  return APP_DATA.lessons[0];
+  return lessons[0];
 }
 
 // ========== SCREEN: MODE SELECT ==========
@@ -398,8 +463,9 @@ function renderMode() {
 
   h += '<div class="mode-card recommended card-click" data-go="topics">';
   h += '<div class="mode-icon" style="background:#3B82F6">' + ic("book") + '</div>';
-  h += '<h3>Học theo chủ đề</h3>';
-  h += '<p>Chọn chủ đề và luyện từng bài</p>';
+  h += courseHasNotes()
+    ? '<h3>Học theo đề cương</h3><p>Ôn câu hỏi đề cương, rồi luyện từng bài</p>'
+    : '<h3>Học theo chủ đề</h3><p>Chọn chủ đề và luyện từng bài</p>';
   h += '<span class="badge badge-rec">Đề xuất</span>';
   h += '</div>';
 
@@ -422,12 +488,12 @@ function renderMode() {
 // ========== SCREEN: TOPICS ==========
 function renderTopics() {
   let h = '<button class="btn-back" data-action="go-back">' + ic("back") + ' Quay lại</button>';
-  h += '<h2 class="screen-title">Chọn chủ đề</h2>';
+  h += '<h2 class="screen-title">' + (courseHasNotes() ? 'Đề cương ' : 'Chủ đề ') + getCourse().name + '</h2>';
   h += '<div class="topic-list">';
-  APP_DATA.topics.forEach(t => {
+  getCourseTopics().forEach(t => {
     const qs = getTopicQuestions(t.id);
     const prog = getTopicProgress(t.id);
-    h += '<div class="topic-card card-click" data-action="start-topic" data-value="' + t.id + '">';
+    h += '<div class="topic-card card-click" data-action="open-topic" data-value="' + t.id + '">';
     h += '<div class="topic-icon" style="background:' + t.color + '">' + ic(t.icon) + '</div>';
     h += '<div class="topic-body">';
     h += '<h3>' + t.name + '</h3>';
@@ -442,13 +508,30 @@ function renderTopics() {
   return h;
 }
 
+// ========== SCREEN: STUDY (outline questions and answers) ==========
+function renderStudy() {
+  const t = getTopic(state.studyTopicId);
+  let h = '<button class="btn-back" data-action="go-back">' + ic("back") + ' Quay lại</button>';
+  h += '<h2 class="screen-title">' + t.name + '</h2>';
+  h += '<p class="study-sub">Con tự trả lời trước, rồi chạm vào câu hỏi để xem đáp án.</p>';
+  t.notes.forEach(n => {
+    h += '<details class="card note-card"><summary>' + n.question + '</summary>';
+    h += '<ul class="note-answer">' + n.answer.map(line => '<li>' + line + '</li>').join('') + '</ul>';
+    if (n.extra) h += '<p class="note-extra">Đề cương không ghi đáp án câu này. Đây là phần gợi ý thêm, con hỏi lại thầy cô nhé.</p>';
+    h += '</details>';
+  });
+  h += '<button class="btn btn-primary btn-lg" data-action="start-topic" data-value="' + t.id + '">' + ic("play") + ' Luyện câu hỏi</button>';
+  return h;
+}
+
 // ========== SCREEN: EXAMS ==========
 function renderExams() {
   let h = '<button class="btn-back" data-action="go-back">' + ic("back") + ' Quay lại</button>';
-  h += '<h2 class="screen-title">Đề ôn thi</h2>';
+  h += '<h2 class="screen-title">Đề ôn thi ' + getCourse().name + '</h2>';
 
   [1, 2].forEach(sem => {
-    const exams = APP_DATA.exams.filter(e => e.semester === sem);
+    const exams = getCourseExams().filter(e => e.semester === sem);
+    if (!exams.length) return;
     h += '<h3 class="section-title">' + ic("star") + ' Học kỳ ' + sem + '</h3>';
     h += '<div class="exam-list">';
     exams.forEach(ex => {
@@ -513,7 +596,7 @@ function startExamQuiz(examId) {
 }
 
 function startRandomQuiz() {
-  const all = [...APP_DATA.questions];
+  const all = getCourseQuestions();
   state.quizMode = "random";
   state.quizTopicId = null;
   state.quizExamId = null;
@@ -543,7 +626,7 @@ function selectAdaptiveQuestions(pool, count) {
 // Re-pick the questions not yet shown so they follow the current difficulty
 function adaptRemainingQuestions() {
   const seen = state.quizQuestions.slice(0, state.quizIndex + 1);
-  const unseen = APP_DATA.questions.filter(q => !seen.includes(q));
+  const unseen = getCourseQuestions().filter(q => !seen.includes(q));
   const remaining = state.quizQuestions.length - seen.length;
   state.quizQuestions = [...seen, ...selectAdaptiveQuestions(unseen, remaining)];
 }
@@ -565,7 +648,7 @@ function renderQuiz() {
 
   let label = "";
   if (state.quizMode === "topic") {
-    const t = APP_DATA.topics.find(t => t.id === state.quizTopicId);
+    const t = getTopic(state.quizTopicId);
     label = t ? t.name : "Luyện tập";
   } else if (state.quizMode === "exam") {
     const ex = APP_DATA.exams.find(e => e.id === state.quizExamId);
@@ -828,7 +911,7 @@ function renderResult() {
   if (Object.keys(r.topicStats).length > 1) {
     h += '<div class="result-section"><h3 class="section-title">' + ic("chart") + ' Theo chủ đề</h3>';
     Object.entries(r.topicStats).forEach(([tid, s]) => {
-      const t = APP_DATA.topics.find(t => t.id === tid);
+      const t = getTopic(tid);
       const pct = Math.round(s.correct / s.total * 100);
       h += '<div class="topic-stat"><span>' + (t ? t.name : tid) + '</span>';
       h += '<div class="mini-bar"><div class="mini-fill" style="width:' + pct + '%;background:' + (t ? t.color : '#3B82F6') + '"></div></div>';
@@ -866,6 +949,9 @@ function renderResult() {
   if (r.wrongList.length > 0) {
     h += '<button class="btn btn-outline" data-action="review-wrong">' + ic("book") + ' Ôn phần sai</button>';
   }
+  if (state.quizMode === "topic" && getTopic(state.quizTopicId).notes) {
+    h += '<button class="btn btn-outline" data-action="open-topic" data-value="' + state.quizTopicId + '">' + ic("book") + ' Xem lại đề cương</button>';
+  }
   h += '<button class="btn btn-outline" data-action="go-home">' + ic("home") + ' Về trang chủ</button>';
   h += '</div>';
   return h;
@@ -887,8 +973,9 @@ function renderProgress() {
   h += '</div>';
 
   // Per-topic progress
-  h += '<div class="progress-section"><h3 class="section-title">' + ic("target") + ' Theo chủ đề</h3>';
-  APP_DATA.topics.forEach(t => {
+  h += '<div class="progress-section"><h3 class="section-title">' + ic("target") + ' Môn ' + getCourse().name + '</h3>';
+  h += renderCoursePicker();
+  getCourseTopics().forEach(t => {
     const tp = state.topicProgress[t.id];
     const pct = tp && tp.total > 0 ? Math.round(tp.correct / tp.total * 100) : 0;
     const total = tp ? tp.total : 0;
@@ -900,7 +987,7 @@ function renderProgress() {
   h += '</div>';
 
   // Strongest / weakest
-  const sorted = APP_DATA.topics.map(t => {
+  const sorted = getCourseTopics().map(t => {
     const tp = state.topicProgress[t.id];
     return { name: t.name, pct: tp && tp.total > 0 ? Math.round(tp.correct / tp.total * 100) : -1 };
   }).filter(x => x.pct >= 0).sort((a, b) => b.pct - a.pct);
@@ -991,7 +1078,11 @@ function renderProfile() {
   h += '<code>id,topicId,lessonId,type,difficulty,question,options,correctAnswer,explanation,hint</code>';
   h += '<p>Cột <em>options</em> phân cách bằng dấu <code>|</code> (ví dụ: A|B|C|D)</p>';
   h += '<p><strong>JSON:</strong> Mảng các object, mỗi object có các trường như trên.</p>';
-  h += '</div></details>';
+  h += '<p>Mã <em>topicId</em> của môn ' + getCourse().name + ':</p><ul>';
+  getCourseTopics().forEach(t => { h += '<li><code>' + t.id + '</code> ' + t.name + '</li>'; });
+  h += '</ul><p>Muốn đưa câu vào đề thi, thêm cột <code>examId</code>:</p><ul>';
+  getCourseExams().forEach(e => { h += '<li><code>' + e.id + '</code> ' + e.title + '</li>'; });
+  h += '</ul></div></details>';
   h += '</div>';
   // Show imported count
   const imported = getImportedQuestions().length;
@@ -1169,7 +1260,7 @@ function validateQuestion(q, index) {
     if (!text(field)) return fail('thiếu trường "' + field + '"');
   }
 
-  if (!APP_DATA.topics.some(t => t.id === text('topicId'))) {
+  if (!getTopic(text('topicId'))) {
     return fail('topicId "' + text('topicId') + '" không tồn tại');
   }
 

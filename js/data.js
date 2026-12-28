@@ -6,6 +6,7 @@
 const APP_DATA = {
   profile: {
     nickname: "",
+    courseId: "toan-3", // môn đang học
     avatarColor: "#3B82F6",
     streak: 0,
     totalCompleted: 0,
@@ -264,3 +265,24 @@ APP_DATA.examQuestions = {
   "e04": ["q04","q07","q14","q23","q27","q31","q36","q38"],
   "e05": ["q09","q10","q15","q16","q19","q24","q28","q39"]
 };
+
+// ========== MÔN HỌC ==========
+APP_DATA.courses = [{ id: "toan-3", grade: 3, name: "Toán 3" }];
+[...APP_DATA.topics, ...APP_DATA.exams].forEach(item => { item.courseId = "toan-3"; });
+
+// Thêm một môn từ đề cương. Mỗi bài trong đề cương là một topic:
+//   { id, name, icon, color, desc, notes: [{ question, answer: [dòng], extra? }], questions: [...] }
+// Câu hỏi không cần ghi topicId/lessonId. Mỗi đề trong exams liệt kê questionIds.
+function addCourse({ id, grade, name, topics, exams }) {
+  APP_DATA.courses.push({ id, grade, name });
+  topics.forEach(({ questions, ...topic }) => {
+    const lessonId = topic.id + "-bai";
+    APP_DATA.topics.push({ ...topic, courseId: id });
+    APP_DATA.lessons.push({ id: lessonId, topicId: topic.id, title: topic.name, order: 1 });
+    questions.forEach(q => APP_DATA.questions.push({ ...q, topicId: topic.id, lessonId }));
+  });
+  exams.forEach(({ questionIds, ...exam }) => {
+    APP_DATA.exams.push({ ...exam, courseId: id, questionCount: questionIds.length });
+    APP_DATA.examQuestions[exam.id] = [...questionIds];
+  });
+}
