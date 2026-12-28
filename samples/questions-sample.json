@@ -1,0 +1,36 @@
+[
+  {
+    "id": "import01",
+    "topicId": "cong-tru",
+    "lessonId": "l01",
+    "type": "input",
+    "difficulty": "easy",
+    "question": "123 + 456 = ?",
+    "correctAnswer": "579",
+    "explanation": "123 + 456 = 579. Cộng từng hàng: 3+6=9, 2+5=7, 1+4=5.",
+    "hint": "Cộng hàng đơn vị trước."
+  },
+  {
+    "id": "import02",
+    "topicId": "nhan-chia",
+    "lessonId": "l04",
+    "type": "multiple-choice",
+    "difficulty": "easy",
+    "question": "3 x 5 = ?",
+    "options": ["10", "15", "20", "12"],
+    "correctAnswer": "15",
+    "explanation": "3 x 5 = 15.",
+    "hint": "Đếm 3 lần 5."
+  },
+  {
+    "id": "import03",
+    "topicId": "loi-van",
+    "lessonId": "l07",
+    "type": "input",
+    "difficulty": "medium",
+    "question": "An có 35 viên bi, Bình có nhiều hơn An 28 viên. Bình có bao nhiêu viên bi?",
+    "correctAnswer": "63",
+    "explanation": "Bình có: 35 + 28 = 63 viên bi.",
+    "hint": "Nhiều hơn nghĩa là cộng thêm."
+  }
+]

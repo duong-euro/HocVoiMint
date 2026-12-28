@@ -153,7 +153,10 @@ const IC = {
   "plus-minus": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="11"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="16" x2="15" y2="16"/></svg>',
   trophy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>',
   target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>',
-  sprout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 20h10"/><path d="M12 20v-8"/><path d="M12 12c-3-3-7-2-7 1s4 4 7 1"/><path d="M12 12c3-3 7-2 7 1s-4 4-7 1"/></svg>'
+  sprout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 20h10"/><path d="M12 20v-8"/><path d="M12 12c-3-3-7-2-7 1s4 4 7 1"/><path d="M12 12c3-3 7-2 7 1s-4 4-7 1"/></svg>',
+  upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+  file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>'
 };
 
 function ic(name) { return '<span class="ic">' + (IC[name] || '') + '</span>'; }
@@ -186,6 +189,33 @@ function bindEvents() {
   document.querySelectorAll("[data-action]").forEach(el => {
     el.addEventListener("click", () => handleAction(el));
   });
+  // File upload binding
+  const fileInput = document.getElementById("file-input");
+  if (fileInput) {
+    fileInput.addEventListener("change", function() {
+      if (this.files && this.files[0]) {
+        handleFileUpload(this.files[0]);
+      }
+    });
+  }
+  // Drag and drop
+  const uploadArea = document.getElementById("upload-area");
+  if (uploadArea) {
+    uploadArea.addEventListener("dragover", function(e) {
+      e.preventDefault();
+      this.classList.add("drag-over");
+    });
+    uploadArea.addEventListener("dragleave", function() {
+      this.classList.remove("drag-over");
+    });
+    uploadArea.addEventListener("drop", function(e) {
+      e.preventDefault();
+      this.classList.remove("drag-over");
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleFileUpload(e.dataTransfer.files[0]);
+      }
+    });
+  }
 }
 
 function updateNav() {
@@ -879,8 +909,228 @@ function renderProfile() {
   });
   h += '</div></div>';
 
+  // Upload questions
+  h += '<div class="profile-section">';
+  h += '<h3 class="section-title">' + ic("upload") + ' Thêm câu hỏi</h3>';
+  h += '<p class="upload-desc">Tải lên file CSV hoặc JSON để thêm câu hỏi mới.</p>';
+  h += '<div class="upload-area" id="upload-area">';
+  h += '<input type="file" id="file-input" accept=".csv,.json" class="file-input" aria-label="Chọn file CSV hoặc JSON">';
+  h += '<label for="file-input" class="upload-label">';
+  h += ic("file") + ' <span>Chọn file .csv hoặc .json</span>';
+  h += '</label>';
+  h += '</div>';
+  h += '<div id="upload-status"></div>';
+  h += '<div class="upload-info">';
+  h += '<details class="format-guide"><summary>Hướng dẫn định dạng</summary>';
+  h += '<div class="format-content">';
+  h += '<p><strong>CSV:</strong> Dòng đầu là header, các cột:</p>';
+  h += '<code>id,topicId,lessonId,type,difficulty,question,options,correctAnswer,explanation,hint</code>';
+  h += '<p>Cột <em>options</em> phân cách bằng dấu <code>|</code> (ví dụ: A|B|C|D)</p>';
+  h += '<p><strong>JSON:</strong> Mảng các object, mỗi object có các trường như trên.</p>';
+  h += '</div></details>';
+  h += '</div>';
+  // Show imported count
+  const imported = state.importedCount || 0;
+  if (imported > 0) {
+    h += '<div class="upload-result">' + ic("check") + ' Đã thêm ' + imported + ' câu hỏi. Tổng: ' + APP_DATA.questions.length + ' câu.</div>';
+  }
+  h += '</div>';
+
   h += renderModal();
   return h;
+}
+
+// ========== FILE UPLOAD (CSV / JSON) ==========
+function handleFileUpload(file) {
+  if (!file) return;
+  const name = file.name.toLowerCase();
+  const reader = new FileReader();
+
+  reader.onload = function(e) {
+    const content = e.target.result;
+    let questions = [];
+    let error = null;
+
+    try {
+      if (name.endsWith('.json')) {
+        questions = parseJSON(content);
+      } else if (name.endsWith('.csv')) {
+        questions = parseCSV(content);
+      } else {
+        error = "Chỉ hỗ trợ file .csv hoặc .json";
+      }
+    } catch (err) {
+      error = "Lỗi đọc file: " + err.message;
+    }
+
+    const statusEl = document.getElementById("upload-status");
+    if (error) {
+      if (statusEl) {
+        statusEl.innerHTML = '<div class="upload-error">' + ic("x") + ' ' + error + '</div>';
+      }
+      return;
+    }
+
+    if (questions.length === 0) {
+      if (statusEl) {
+        statusEl.innerHTML = '<div class="upload-error">' + ic("x") + ' Không tìm thấy câu hỏi hợp lệ trong file.</div>';
+      }
+      return;
+    }
+
+    // Validate and add questions
+    const valid = [];
+    const errors = [];
+    questions.forEach((q, i) => {
+      const v = validateQuestion(q, i);
+      if (v.ok) {
+        valid.push(v.question);
+      } else {
+        errors.push(v.error);
+      }
+    });
+
+    // Add valid questions to APP_DATA
+    valid.forEach(q => {
+      // Avoid duplicate IDs
+      if (!APP_DATA.questions.find(existing => existing.id === q.id)) {
+        APP_DATA.questions.push(q);
+      }
+    });
+
+    // Also add to exam questions if examId is specified
+    valid.forEach(q => {
+      if (q.examId && APP_DATA.examQuestions[q.examId]) {
+        if (!APP_DATA.examQuestions[q.examId].includes(q.id)) {
+          APP_DATA.examQuestions[q.examId].push(q.id);
+        }
+      }
+    });
+
+    state.importedCount = (state.importedCount || 0) + valid.length;
+
+    if (statusEl) {
+      let msg = '<div class="upload-success">' + ic("check") + ' Đã thêm ' + valid.length + ' câu hỏi thành công!</div>';
+      if (errors.length > 0) {
+        msg += '<div class="upload-warn">' + ic("x") + ' ' + errors.length + ' câu bị lỗi: ' + errors.slice(0, 3).join("; ") + (errors.length > 3 ? "..." : "") + '</div>';
+      }
+      statusEl.innerHTML = msg;
+    }
+
+    // Re-render after short delay
+    setTimeout(() => render(), 1500);
+  };
+
+  reader.readAsText(file, 'UTF-8');
+}
+
+function parseJSON(content) {
+  const data = JSON.parse(content);
+  if (Array.isArray(data)) return data;
+  if (data.questions && Array.isArray(data.questions)) return data.questions;
+  return [];
+}
+
+function parseCSV(content) {
+  const lines = content.split(/\r?\n/).filter(line => line.trim());
+  if (lines.length < 2) return [];
+
+  const headers = parseCSVLine(lines[0]);
+  const questions = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const values = parseCSVLine(lines[i]);
+    if (values.length < 2) continue;
+
+    const obj = {};
+    headers.forEach((h, idx) => {
+      obj[h.trim()] = (values[idx] || '').trim();
+    });
+
+    // Convert options from pipe-separated string to array
+    if (obj.options && typeof obj.options === 'string') {
+      obj.options = obj.options.split('|').map(o => o.trim()).filter(Boolean);
+    }
+
+    questions.push(obj);
+  }
+
+  return questions;
+}
+
+function parseCSVLine(line) {
+  const result = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === ',' && !inQuotes) {
+      result.push(current);
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current);
+  return result;
+}
+
+function validateQuestion(q, index) {
+  const required = ['id', 'topicId', 'type', 'question', 'correctAnswer'];
+  for (const field of required) {
+    if (!q[field] || String(q[field]).trim() === '') {
+      return { ok: false, error: 'Dòng ' + (index + 1) + ': thiếu trường "' + field + '"' };
+    }
+  }
+
+  // Validate type
+  const type = String(q.type).trim();
+  if (type !== 'multiple-choice' && type !== 'input') {
+    return { ok: false, error: 'Dòng ' + (index + 1) + ': type phải là "multiple-choice" hoặc "input"' };
+  }
+
+  // Validate options for multiple-choice
+  if (type === 'multiple-choice') {
+    if (!q.options || (Array.isArray(q.options) && q.options.length < 2)) {
+      return { ok: false, error: 'Dòng ' + (index + 1) + ': multiple-choice cần ít nhất 2 options' };
+    }
+  }
+
+  // Validate difficulty
+  const diff = String(q.difficulty || 'easy').trim();
+  if (!['easy', 'medium', 'hard'].includes(diff)) {
+    q.difficulty = 'easy';
+  }
+
+  // Build clean question object
+  const clean = {
+    id: String(q.id).trim(),
+    topicId: String(q.topicId).trim(),
+    lessonId: q.lessonId ? String(q.lessonId).trim() : '',
+    type: type,
+    difficulty: diff,
+    question: String(q.question).trim(),
+    correctAnswer: String(q.correctAnswer).trim(),
+    explanation: q.explanation ? String(q.explanation).trim() : '',
+    hint: q.hint ? String(q.hint).trim() : ''
+  };
+
+  if (type === 'multiple-choice') {
+    clean.options = Array.isArray(q.options) ? q.options.map(o => String(o).trim()) : [];
+  }
+
+  // Optional examId
+  if (q.examId) clean.examId = String(q.examId).trim();
+
+  return { ok: true, question: clean };
 }
 
 // ========== INIT ==========

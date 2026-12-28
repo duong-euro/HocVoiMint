@@ -1,0 +1,4 @@
+id,topicId,lessonId,type,difficulty,question,options,correctAnswer,explanation,hint
+import04,cong-tru,l02,input,easy,900 - 456 = ?,,"444","900 - 456 = 444.","Trừ từng hàng từ phải sang trái."
+import05,nhan-chia,l05,multiple-choice,medium,6 x 9 = ?,45|54|63|56,54,"6 x 9 = 54.","6 nhân 9 = 6 nhân 10 trừ 6."
+import06,hinh-hoc,l13,input,easy,"Hình vuông cạnh 4 cm. Chu vi là bao nhiêu cm?",,"16","Chu vi = 4 x 4 = 16 cm.","Chu vi hình vuông = 4 nhân cạnh."
