@@ -63,13 +63,13 @@
 ## Milestone 2: Content Expansion (PLANNED)
 
 ### 2.1 Thêm câu hỏi
-- [ ] Mỗi bài luyện có ít nhất 10 câu (hiện 6-8)
+- [x] Mỗi bài luyện có ít nhất 10 câu (15 bài, 150 câu; mỗi bài 4 dễ, 4 vừa, 2 khó)
 - [ ] Thêm dạng câu hỏi mới nếu cần
 - [ ] Review nội dung Toán cho chính xác
 - Done: Mỗi bài ≥ 10 câu, nội dung chính xác
 
 ### 2.2 Milestone 2 Testing
-- [ ] Verify tất cả câu hỏi mới có đáp án đúng
+- [x] Verify tất cả câu hỏi mới có đáp án đúng (tính lại bằng script)
 - [ ] Manual QA: làm thử mỗi bài
 - Done: Tất cả câu hỏi verified
 
