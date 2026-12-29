@@ -271,10 +271,11 @@ APP_DATA.courses = [{ id: "toan-3", grade: 3, name: "Toán 3" }];
 [...APP_DATA.topics, ...APP_DATA.exams].forEach(item => { item.courseId = "toan-3"; });
 
 // Thêm một môn từ đề cương. Mỗi bài trong đề cương là một topic:
-//   { id, name, icon, color, desc, notes: [{ question, answer: [dòng], extra? }], questions: [...] }
+//   { id, name, icon, color, desc, vocab?: [[từ tiếng Anh, nghĩa]], notes: [{ question, answer: [dòng], extra? }], questions: [...] }
+// Dòng đáp án dạng [câu tiếng Anh, nghĩa] có nút nghe phát âm.
 // Câu hỏi không cần ghi topicId/lessonId. Mỗi đề trong exams liệt kê questionIds.
-function addCourse({ id, grade, name, topics, exams }) {
-  APP_DATA.courses.push({ id, grade, name });
+function addCourse({ id, grade, name, topics, exams, examGuide }) {
+  APP_DATA.courses.push({ id, grade, name, examGuide });
   topics.forEach(({ questions, ...topic }) => {
     const lessonId = topic.id + "-bai";
     APP_DATA.topics.push({ ...topic, courseId: id });

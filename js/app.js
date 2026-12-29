@@ -10,6 +10,7 @@ const state = {
   // Quiz state
   quizMode: null, // "topic" | "exam" | "random"
   studyTopicId: null, // topic open on the study screen
+  hideMeanings: false, // vocabulary self-test on the study screen
   quizTopicId: null,
   quizExamId: null,
   quizQuestions: [],
@@ -190,6 +191,7 @@ function toggleTheme() {
 const PARENT_SCREEN = { mode: "home", topics: "mode", study: "topics", exams: "mode" };
 
 function go(screen) {
+  stopSpeech();
   if (screen !== "quiz") clearInterval(state.quizTimerInterval);
   state.screen = screen;
   render();
@@ -228,6 +230,8 @@ const IC = {
   target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>',
   sprout: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 20h10"/><path d="M12 20v-8"/><path d="M12 12c-3-3-7-2-7 1s4 4 7 1"/><path d="M12 12c3-3 7-2 7 1s-4 4-7 1"/></svg>',
   upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+  volume: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.2" y1="4.2" x2="5.6" y2="5.6"/><line x1="18.4" y1="18.4" x2="19.8" y2="19.8"/><line x1="4.2" y1="19.8" x2="5.6" y2="18.4"/><line x1="18.4" y1="5.6" x2="19.8" y2="4.2"/></svg>',
   file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>'
 };
@@ -313,6 +317,10 @@ function handleAction(el) {
     case "start-exam": startExamQuiz(v); break;
     case "start-random": startRandomQuiz(); break;
     case "select-choice": selectChoice(parseInt(v)); break;
+    case "toggle-word": toggleOrderWord(parseInt(v)); break;
+    case "speak": speak(v); break;
+    case "toggle-meanings": state.hideMeanings = !state.hideMeanings; render(); break;
+    case "show-meaning": el.textContent = v; break;
     case "check-answer": checkAnswer(); break;
     case "next-question": nextQuestion(); break;
     case "quit-quiz": quitQuiz(); break;
@@ -322,6 +330,43 @@ function handleAction(el) {
     case "go-back": goBack(); break;
     case "clear-imported": clearImportedQuestions(); break;
   }
+}
+
+// ========== ENGLISH SPEECH ==========
+function speak(text) {
+  const synth = window.speechSynthesis;
+  const showHelp = () => {
+    const help = document.getElementById("speech-help");
+    if (help) help.hidden = false;
+  };
+  // Voices load late in some browsers: an empty list does not mean there is no English voice
+  const voices = synth ? synth.getVoices() : [];
+  const voice = voices.find(v => /^en[-_]GB/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang));
+  if (!synth || (voices.length && !voice)) return showHelp();
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  if (voice) u.voice = voice;
+  u.lang = voice ? voice.lang.replace("_", "-") : "en-GB";
+  u.rate = 0.85;
+  // Some browsers list a voice but stay silent: they end at once without ever starting
+  const calledAt = Date.now();
+  let started = false;
+  u.onstart = () => { started = true; };
+  u.onend = () => { if (!started && Date.now() - calledAt < 300) showHelp(); };
+  u.onerror = e => { if (e.error !== "canceled" && e.error !== "interrupted") showHelp(); };
+  synth.speak(u);
+}
+
+function stopSpeech() {
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+}
+
+function renderSpeakButton(text) {
+  return '<button class="btn-speak" type="button" data-action="speak" data-value="' + esc(text) + '" aria-label="Nghe: ' + esc(text) + '">' + ic("volume") + '</button>';
+}
+
+function renderSpeechHelp() {
+  return '<p class="speech-help" id="speech-help" role="status" hidden>Máy này chưa đọc được tiếng Anh. Bố mẹ đọc giúp con nhé.</p>';
 }
 
 // ========== NICKNAME MODAL ==========
@@ -513,10 +558,13 @@ function renderStudy() {
   const t = getTopic(state.studyTopicId);
   let h = '<button class="btn-back" data-action="go-back">' + ic("back") + ' Quay lại</button>';
   h += '<h2 class="screen-title">' + t.name + '</h2>';
-  h += '<p class="study-sub">Con tự trả lời trước, rồi chạm vào câu hỏi để xem đáp án.</p>';
+  if (t.vocab) h += renderVocab(t.vocab);
+  h += '<p class="study-sub">Con tự trả lời trước, rồi chạm vào câu hỏi để xem đáp án.' + (t.vocab ? ' Nghe mẫu rồi nói to theo để luyện nói nhé.' : '') + '</p>';
   t.notes.forEach(n => {
     h += '<details class="card note-card"><summary>' + n.question + '</summary>';
-    h += '<ul class="note-answer">' + n.answer.map(line => '<li>' + line + '</li>').join('') + '</ul>';
+    h += '<ul class="note-answer">' + n.answer.map(line => Array.isArray(line)
+      ? '<li class="say-line">' + renderSpeakButton(line[0]) + '<span><strong lang="en">' + esc(line[0]) + '</strong><br>' + line[1] + '</span></li>'
+      : '<li>' + line + '</li>').join('') + '</ul>';
     if (n.extra) h += '<p class="note-extra">Đề cương không ghi đáp án câu này. Đây là phần gợi ý thêm, con hỏi lại thầy cô nhé.</p>';
     h += '</details>';
   });
@@ -524,10 +572,34 @@ function renderStudy() {
   return h;
 }
 
+function renderVocab(vocab) {
+  const hide = state.hideMeanings;
+  let h = renderSpeechHelp();
+  h += '<h3 class="section-title">' + ic("book") + ' Từ vựng (' + vocab.length + ' từ)</h3>';
+  h += '<p class="study-sub study-sub-tight">Chạm vào loa để nghe, rồi đọc to theo.</p>';
+  h += '<button class="btn btn-outline btn-sm" data-action="toggle-meanings" aria-pressed="' + hide + '">' + (hide ? 'Hiện nghĩa' : 'Che nghĩa để tự kiểm tra') + '</button>';
+  h += '<ul class="card word-list">';
+  vocab.forEach(([en, vi]) => {
+    h += '<li class="word-row">' + renderSpeakButton(en) + '<span class="word-en" lang="en">' + esc(en) + '</span>';
+    h += hide
+      ? '<button class="word-vi word-hidden" type="button" data-action="show-meaning" data-value="' + esc(vi) + '">Xem nghĩa</button>'
+      : '<span class="word-vi">' + vi + '</span>';
+    h += '</li>';
+  });
+  h += '</ul>';
+  h += '<h3 class="section-title">' + ic("edit") + ' Mẫu câu</h3>';
+  return h;
+}
+
 // ========== SCREEN: EXAMS ==========
 function renderExams() {
   let h = '<button class="btn-back" data-action="go-back">' + ic("back") + ' Quay lại</button>';
   h += '<h2 class="screen-title">Đề ôn thi ' + getCourse().name + '</h2>';
+  const guide = getCourse().examGuide;
+  if (guide) {
+    h += '<details class="card note-card"><summary>Bài thi gồm những gì?</summary>';
+    h += '<ul class="note-answer">' + guide.map(line => '<li>' + line + '</li>').join('') + '</ul></details>';
+  }
 
   [1, 2].forEach(sem => {
     const exams = getCourseExams().filter(e => e.semester === sem);
@@ -677,7 +749,15 @@ function renderQuiz() {
   // Question
   h += '<div class="card q-card">';
   h += '<div class="q-number">' + (idx + 1) + '</div>';
+  if (q.skill) h += '<span class="q-skill">' + esc(q.skill) + '</span>';
   h += '<div class="q-text">' + esc(q.question) + '</div>';
+  if (q.speak) {
+    h += '<button class="btn btn-outline btn-listen" type="button" data-action="speak" data-value="' + esc(q.speak) + '">' + ic("volume") + ' Nghe</button>';
+    h += renderSpeechHelp();
+    h += '<details class="listen-text"><summary>Lời bài nghe (dành cho bố mẹ đọc)</summary><p lang="en">' + esc(q.speak) + '</p></details>';
+  }
+  if (q.picture) h += '<div class="q-picture" role="img" aria-label="Tranh minh họa">' + esc(q.picture) + '</div>';
+  if (q.passage) h += '<p class="q-passage" lang="en">' + esc(q.passage) + '</p>';
 
   if (q.type === "multiple-choice") {
     h += '<div class="choices">';
@@ -694,6 +774,8 @@ function renderQuiz() {
       h += '<span class="choice-lbl">' + String.fromCharCode(65 + i) + '</span><span>' + esc(opt) + '</span></button>';
     });
     h += '</div>';
+  } else if (q.type === "order") {
+    h += renderOrderWords(q, state.quizAnswers[idx] || []);
   } else {
     let cls = "input-answer";
     if (state.quizChecked) {
@@ -701,7 +783,9 @@ function renderQuiz() {
     }
     const dis = state.quizChecked ? ' disabled' : '';
     const val = state.quizAnswers[idx] !== null ? state.quizAnswers[idx] : '';
-    h += '<input type="number" inputmode="numeric" class="' + cls + '" id="input-answer" placeholder="Nhập đáp án..." value="' + val + '"' + dis + '>';
+    h += q.type === "text"
+      ? '<input type="text" lang="en" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="60" class="' + cls + ' input-text" id="input-answer" aria-label="Câu trả lời" placeholder="Viết tiếng Anh..." value="' + esc(val) + '"' + dis + '>'
+      : '<input type="number" inputmode="numeric" class="' + cls + '" id="input-answer" placeholder="Nhập đáp án..." value="' + val + '"' + dis + '>';
   }
 
   // Feedback
@@ -722,9 +806,46 @@ function renderQuiz() {
   return h;
 }
 
+// answer holds the positions in q.words, in the order the child tapped them
+function renderOrderWords(q, answer) {
+  const word = i => '<button class="order-word" type="button" lang="en" data-action="toggle-word" data-value="' + i + '"' + (state.quizChecked ? ' disabled' : '') + '>' + esc(q.words[i]) + '</button>';
+  const cls = state.quizChecked ? (isAnswerCorrect(q, answer) ? ' correct' : ' wrong') : '';
+  let h = '<div class="order-line' + cls + '" aria-label="Câu của con">';
+  h += answer.length
+    ? answer.map(word).join('') + '<span class="order-end">' + esc(q.correctAnswer.slice(-1)) + '</span>'
+    : '<span class="order-empty">Chạm vào từng từ để xếp câu</span>';
+  h += '</div><div class="order-bank" aria-label="Các từ còn lại">';
+  h += q.words.map((w, i) => answer.includes(i) ? '' : word(i)).join('');
+  return h + '</div>';
+}
+
+function toggleOrderWord(i) {
+  if (state.quizChecked) return;
+  const picked = state.quizAnswers[state.quizIndex] || [];
+  const next = picked.includes(i) ? picked.filter(p => p !== i) : [...picked, i];
+  state.quizAnswers[state.quizIndex] = next.length ? next : null;
+  render();
+}
+
+// Capital letters, punctuation and curly apostrophes do not count as mistakes
+function normalizeText(text) {
+  return String(text).toLowerCase().replace(/[\u2018\u2019`]/g, "'").replace(/[.,?!]/g, "").replace(/\s+/g, " ").trim();
+}
+
+function getAnswerText(q, answer) {
+  if (answer === null) return q.type === "multiple-choice" ? "(chưa chọn)" : "(chưa nhập)";
+  if (q.type === "multiple-choice") return q.options[answer];
+  if (q.type === "order") return answer.map(i => q.words[i]).join(" ");
+  return answer;
+}
+
 function isAnswerCorrect(q, answer) {
   if (answer === null) return false;
   if (q.type === "multiple-choice") return q.options[answer] === q.correctAnswer;
+  if (q.type === "text" || q.type === "order") {
+    const given = normalizeText(getAnswerText(q, answer));
+    return [q.correctAnswer, ...(q.accept || [])].some(a => normalizeText(a) === given);
+  }
   return Number(answer) === Number(q.correctAnswer);
 }
 
@@ -738,7 +859,7 @@ function checkAnswer() {
   const idx = state.quizIndex;
   const q = state.quizQuestions[idx];
 
-  if (q.type === "input") {
+  if (q.type === "input" || q.type === "text") {
     const input = document.getElementById("input-answer");
     if (input) {
       const v = input.value.trim();
@@ -747,6 +868,7 @@ function checkAnswer() {
     }
   }
   if (q.type === "multiple-choice" && state.quizAnswers[idx] === null) return;
+  if (q.type === "order" && (state.quizAnswers[idx] || []).length < q.words.length) return;
 
   state.quizChecked = true;
 
@@ -777,6 +899,8 @@ function checkAnswer() {
     const msg = msgs[Math.floor(Math.random() * msgs.length)];
     fb.className = "feedback show " + (correct ? "correct" : "wrong");
     let fbHtml = '<div class="fb-header">' + ic(correct ? "check" : "x") + ' ' + msg + '</div>';
+    if (q.speak) fbHtml += '<div class="fb-explain">Bài nghe: ' + esc(q.speak) + '</div>';
+    if (!correct && (q.type === "text" || q.type === "order")) fbHtml += '<div class="fb-explain">Đáp án: ' + esc(q.correctAnswer) + '</div>';
     fbHtml += '<div class="fb-explain">' + esc(q.explanation) + '</div>';
     if (!correct && q.hint) {
       fbHtml += '<div class="fb-hint">' + ic("sprout") + ' Gợi ý: ' + esc(q.hint) + '</div>';
@@ -786,6 +910,7 @@ function checkAnswer() {
 }
 
 function nextQuestion() {
+  stopSpeech();
   if (state.quizIndex < state.quizQuestions.length - 1) {
     if (state.quizMode === "random") adaptRemainingQuestions();
     state.quizIndex++;
@@ -925,11 +1050,11 @@ function renderResult() {
     h += '<div class="result-section"><h3 class="section-title">' + ic("x") + ' Câu sai (' + r.wrongList.length + ')</h3>';
     r.wrongList.forEach(w => {
       const q = w.question;
-      let userAns = "";
-      if (q.type === "multiple-choice") userAns = w.userAnswer !== null ? q.options[w.userAnswer] : "(chưa chọn)";
-      else userAns = w.userAnswer !== null ? w.userAnswer : "(chưa nhập)";
+      const userAns = getAnswerText(q, w.userAnswer);
       h += '<div class="card wrong-card">';
       h += '<div class="wrong-q">' + esc(q.question) + '</div>';
+      if (q.speak) h += '<div class="wrong-detail">Bài nghe: ' + esc(q.speak) + '</div>';
+      if (q.passage) h += '<div class="wrong-detail">' + esc(q.passage) + '</div>';
       h += '<div class="wrong-detail">Con chọn: ' + esc(userAns) + '</div>';
       h += '<div class="wrong-detail">Đáp án: <strong>' + esc(q.correctAnswer) + '</strong></div>';
       h += '<div class="wrong-explain">' + esc(q.explanation) + '</div>';
@@ -1302,6 +1427,7 @@ function initApp() {
   loadProgress();
   loadImportedQuestions();
   initTheme();
+  if (window.speechSynthesis) window.speechSynthesis.getVoices(); // start loading voices
   render();
 
   document.getElementById("btn-theme").addEventListener("click", toggleTheme);

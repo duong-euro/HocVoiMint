@@ -322,6 +322,36 @@ h2 { font-size: 1.35rem; } h3 { font-size: 1.1rem; }
 .note-answer li { padding:8px 0; border-top:1px solid var(--border); overflow-wrap:anywhere; }
 .note-extra { padding:0 18px 14px; font-size:0.82rem; font-weight:700; color:var(--muted); }
 
+/* ===== ENGLISH: SOUND, WORDS, SENTENCES ===== */
+.study-sub-tight { margin:0 0 12px; }
+.speech-help { padding:10px 14px; margin-bottom:12px; border-radius:var(--r-md); background:#FEF3C7; color:#92400E; font-size:0.85rem; font-weight:700; }
+.btn-speak { width:44px; height:44px; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; border-radius:50%; border:2px solid var(--border); background:var(--primary-bg); color:var(--primary); cursor:pointer; }
+[data-theme="dark"] .btn-speak { color:var(--primary-light); }
+.btn-speak:active { transform:scale(0.94); }
+.btn-speak:focus-visible, .order-word:focus-visible, .word-hidden:focus-visible, .listen-text summary:focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
+.word-list { list-style:none; padding:6px 16px; margin:12px 0 22px; }
+.word-row { display:flex; align-items:center; gap:12px; padding:8px 0; border-top:1px solid var(--border); }
+.word-row:first-child { border-top:none; }
+.word-en { flex:1 1 0; min-width:0; font-weight:800; overflow-wrap:anywhere; }
+.word-vi { flex:1 1 0; min-width:0; font-family:var(--font); font-size:0.92rem; font-weight:600; color:var(--muted); text-align:left; }
+.word-hidden { min-height:44px; padding:6px 10px; border:2px dashed var(--border); border-radius:var(--r-sm); background:transparent; cursor:pointer; }
+.say-line { display:flex; align-items:center; gap:12px; }
+.q-skill { display:inline-block; margin-left:8px; padding:3px 12px; border-radius:var(--r-full); background:var(--primary-bg); border:2px solid var(--border); font-size:0.78rem; font-weight:800; color:var(--muted); }
+.btn-listen { margin-bottom:10px; }
+.listen-text { margin-bottom:16px; font-size:0.82rem; color:var(--muted); }
+.listen-text summary { padding:8px 0; cursor:pointer; font-weight:700; }
+.q-picture { margin-bottom:18px; font-size:4rem; font-weight:900; line-height:1.2; text-align:center; }
+.q-passage { margin-bottom:18px; padding:14px 16px; border-radius:var(--r-md); border:2px solid var(--border); background:var(--bg); font-weight:600; line-height:1.7; }
+.input-text { font-size:1.2rem; }
+.order-line { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-height:72px; padding:12px; margin-bottom:14px; border:3px dashed var(--border); border-radius:var(--r-md); }
+.order-line.correct { border:3px solid var(--green); }
+.order-line.wrong { border:3px solid var(--red); }
+.order-empty { color:var(--muted); font-size:0.9rem; font-weight:600; }
+.order-end { font-size:1.2rem; font-weight:900; }
+.order-bank { display:flex; flex-wrap:wrap; gap:8px; }
+.order-word { min-height:44px; padding:8px 16px; border:2px solid var(--border); border-radius:var(--r-sm); background:var(--card); color:var(--text); font-family:var(--font); font-size:1rem; font-weight:800; cursor:pointer; box-shadow:var(--shadow-sm); }
+.order-word:disabled { cursor:default; }
+
 /* ===== UPLOAD ===== */
 .upload-desc { font-size:0.85rem; color:var(--muted); margin-bottom:12px; }
 .upload-area { position:relative; border:3px dashed var(--border); border-radius:var(--r-lg); padding:24px 16px; text-align:center; transition:border-color 0.2s, background 0.2s; margin-bottom:12px; }

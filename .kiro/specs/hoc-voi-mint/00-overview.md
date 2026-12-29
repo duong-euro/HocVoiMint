@@ -58,7 +58,7 @@ App web tĩnh, mở trình duyệt là dùng được ngay. Có hệ thống ch�
 - Đăng nhập / tài khoản người dùng
 - Lưu tiến độ học tập lâu dài (localStorage hoặc backend)
 - Hệ thống gamification (huy hiệu, streak, leaderboard)
-- Nội dung các môn khác ngoài Toán 3, Tin học 4 và Công nghệ 4 (xem D-12)
+- Nội dung các môn khác ngoài Toán 3, Tiếng Anh 4, Tin học 4 và Công nghệ 4 (xem D-12, D-13)
 - Admin panel quản lý câu hỏi
 - PWA / offline mode
 - Âm thanh / hiệu ứng âm thanh

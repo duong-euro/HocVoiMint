@@ -27,6 +27,7 @@ index.html          ← Entry point, navbar, bottom nav
 ├── css/styles.css  ← Toàn bộ CSS, theme variables, Claymorphism
 ├── js/data.js      ← Data layer: môn Toán 3 và hàm addCourse()
 ├── js/data-grade4.js ← Đề cương HK1 Tin học 4, Công nghệ 4
+├── js/data-english4.js ← Đề cương HK1 Tiếng Anh 4 (Unit 1 đến 10)
 └── js/app.js       ← App logic: state, navigation, rendering, quiz engine
 ```
 
@@ -121,6 +122,12 @@ addCourse({
 });
 ```
 Id của môn, bài, câu hỏi và đề phải khác nhau trên toàn app. App tự hiện môn mới ở trang chủ.
+
+Trường thêm cho môn Tiếng Anh, môn khác bỏ qua được:
+- Môn: `examGuide: ["dòng"]` hiện ở đầu màn hình đề ôn thi.
+- Bài: `vocab: [["America", "nước Mỹ"]]` hiện bảng từ vựng có nút nghe. Dòng `answer` dạng `[câu tiếng Anh, nghĩa]` cũng có nút nghe.
+- Câu hỏi: `skill` (nhãn kĩ năng), `speak` (câu máy đọc), `picture` (emoji), `passage` (đoạn văn).
+- `type: "text"`: bé gõ từ. `type: "order"`: bé xếp `words` thành `correctAnswer`. Cả hai bỏ qua chữ hoa và dấu câu; `accept` liệt kê đáp án khác cũng đúng. Hai dạng này chưa nhập được từ file CSV/JSON.
 
 ## 5. State Machine
 
