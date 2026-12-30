@@ -273,6 +273,8 @@ APP_DATA.courses = [{ id: "toan-3", grade: 3, name: "Toán 3" }];
 // Thêm một môn từ đề cương. Mỗi bài trong đề cương là một topic:
 //   { id, name, icon, color, desc, vocab?: [[từ tiếng Anh, nghĩa]], notes: [{ question, answer: [dòng], extra? }], questions: [...] }
 // Dòng đáp án dạng [câu tiếng Anh, nghĩa] có nút nghe phát âm.
+// Dạng câu nhiều đáp án (correctAnswer là mảng): multi { options }, true-false { rows },
+// match { rows, choices }, fill { passage có (1), (2)..., choices }. skill là nhãn nhỏ cạnh số câu.
 // Câu hỏi không cần ghi topicId/lessonId. Mỗi đề trong exams liệt kê questionIds.
 function addCourse({ id, grade, name, topics, exams, examGuide }) {
   APP_DATA.courses.push({ id, grade, name, examGuide });

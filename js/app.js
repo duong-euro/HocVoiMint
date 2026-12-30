@@ -17,6 +17,7 @@ const state = {
   quizIndex: 0,
   quizAnswers: [],
   quizChecked: false,
+  activeSlot: null, // blank the child picked to fill next (match and fill questions)
   quizStartTime: null,
   quizTimerInterval: null,
   quizElapsed: 0,
@@ -192,6 +193,7 @@ const PARENT_SCREEN = { mode: "home", topics: "mode", study: "topics", exams: "m
 
 function go(screen) {
   stopSpeech();
+  state.activeSlot = null;
   if (screen !== "quiz") clearInterval(state.quizTimerInterval);
   state.screen = screen;
   render();
@@ -318,6 +320,10 @@ function handleAction(el) {
     case "start-random": startRandomQuiz(); break;
     case "select-choice": selectChoice(parseInt(v)); break;
     case "toggle-word": toggleOrderWord(parseInt(v)); break;
+    case "toggle-option": toggleOption(parseInt(v)); break;
+    case "pick-slot": pickSlot(parseInt(v)); break;
+    case "fill-slot": fillSlot(parseInt(v)); break;
+    case "set-true-false": setTrueFalse(...v.split("-").map(Number)); break;
     case "speak": speak(v); break;
     case "toggle-meanings": state.hideMeanings = !state.hideMeanings; render(); break;
     case "show-meaning": el.textContent = v; break;
@@ -757,7 +763,7 @@ function renderQuiz() {
     h += '<details class="listen-text"><summary>Lời bài nghe (dành cho bố mẹ đọc)</summary><p lang="en">' + esc(q.speak) + '</p></details>';
   }
   if (q.picture) h += '<div class="q-picture" role="img" aria-label="Tranh minh họa">' + esc(q.picture) + '</div>';
-  if (q.passage) h += '<p class="q-passage" lang="en">' + esc(q.passage) + '</p>';
+  if (q.passage && q.type !== "fill") h += '<p class="q-passage" lang="en">' + esc(q.passage) + '</p>';
 
   if (q.type === "multiple-choice") {
     h += '<div class="choices">';
@@ -776,6 +782,14 @@ function renderQuiz() {
     h += '</div>';
   } else if (q.type === "order") {
     h += renderOrderWords(q, state.quizAnswers[idx] || []);
+  } else if (q.type === "multi") {
+    h += renderMulti(q, state.quizAnswers[idx] || []);
+  } else if (q.type === "true-false") {
+    h += renderTrueFalse(q, state.quizAnswers[idx] || []);
+  } else if (q.type === "match") {
+    h += renderMatch(q, state.quizAnswers[idx] || []);
+  } else if (q.type === "fill") {
+    h += renderFill(q, state.quizAnswers[idx] || []);
   } else {
     let cls = "input-answer";
     if (state.quizChecked) {
@@ -827,21 +841,167 @@ function toggleOrderWord(i) {
   render();
 }
 
+// ========== QUESTIONS WITH SEVERAL ANSWERS ==========
+// multi: answer holds the chosen positions in q.options.
+// true-false, match, fill: answer[i] is the position in getChoices(q) chosen for slot i, null when empty.
+const TRUE_FALSE = ["Đúng", "Sai"];
+const SLOT_TYPES = ["true-false", "match", "fill"];
+
+function getChoices(q) {
+  return q.type === "true-false" ? TRUE_FALSE : q.choices;
+}
+
+function hasSeveralAnswers(q) {
+  return q.type === "multi" || SLOT_TYPES.includes(q.type);
+}
+
+function isSlotCorrect(q, answer, slot) {
+  return getChoices(q)[answer[slot]] === q.correctAnswer[slot];
+}
+
+function renderMulti(q, answer) {
+  let h = '<p class="q-guide">Chọn tất cả các ý đúng.</p><div class="choices">';
+  q.options.forEach((opt, i) => {
+    const picked = answer.includes(i);
+    const right = q.correctAnswer.includes(opt);
+    let cls = "choice-btn", note = "";
+    if (state.quizChecked) {
+      cls += " disabled" + (right ? " correct" : picked ? " wrong" : "");
+      if (right && !picked) note = '<span class="choice-note">Con chưa chọn</span>';
+    } else if (picked) {
+      cls += " selected";
+    }
+    h += '<button class="' + cls + '" type="button" role="checkbox" aria-checked="' + picked + '" data-action="toggle-option" data-value="' + i + '">';
+    h += '<span class="choice-lbl choice-box">' + (picked ? ic("check") : '') + '</span><span>' + esc(opt) + note + '</span></button>';
+  });
+  return h + '</div>';
+}
+
+function renderTrueFalse(q, answer) {
+  let h = '<ol class="slot-list">';
+  q.rows.forEach((row, r) => {
+    h += '<li class="slot-row"><p>' + (r + 1) + '. ' + esc(row) + '</p><div class="tf-group" role="group" aria-label="Ý ' + (r + 1) + '">';
+    TRUE_FALSE.forEach((label, c) => {
+      const picked = answer[r] === c;
+      let cls = "tf-btn";
+      if (state.quizChecked) cls += label === q.correctAnswer[r] ? " correct" : picked ? " wrong" : "";
+      else if (picked) cls += " selected";
+      h += '<button class="' + cls + '" type="button" aria-pressed="' + picked + '" data-action="set-true-false" data-value="' + r + '-' + c + '"' + (state.quizChecked ? ' disabled' : '') + '>' + label + '</button>';
+    });
+    h += '</div></li>';
+  });
+  return h + '</ol>';
+}
+
+function getActiveSlot(q, answer) {
+  const isEmpty = i => answer[i] === undefined || answer[i] === null;
+  if (state.activeSlot !== null && isEmpty(state.activeSlot)) return state.activeSlot;
+  return q.correctAnswer.findIndex((_, i) => isEmpty(i));
+}
+
+function renderSlot(q, answer, slot, emptyText) {
+  const choice = getChoices(q)[answer[slot]];
+  let cls = "slot";
+  if (state.quizChecked) cls += isSlotCorrect(q, answer, slot) ? " correct" : " wrong";
+  else if (choice) cls += " filled";
+  else if (slot === getActiveSlot(q, answer)) cls += " active";
+  return '<button class="' + cls + '" type="button" aria-label="Ô ' + (slot + 1) + ': ' + (choice ? esc(choice) : 'còn trống') + '" data-action="pick-slot" data-value="' + slot + '"' + (state.quizChecked ? ' disabled' : '') + '>' + (choice ? esc(choice) : emptyText) + '</button>';
+}
+
+function renderBank(q, answer) {
+  if (state.quizChecked) return '';
+  const left = q.choices.map((text, i) => answer.includes(i) ? '' : '<button class="order-word bank-word" type="button" data-action="fill-slot" data-value="' + i + '">' + esc(text) + '</button>').join('');
+  return left ? '<div class="order-bank slot-bank" aria-label="Các ý còn lại">' + left + '</div>' : '';
+}
+
+// The remaining choices open right under the slot being filled, so they stay in view on a phone
+function renderMatch(q, answer) {
+  const active = getActiveSlot(q, answer);
+  let h = '<p class="q-guide">Chọn ý phù hợp cho từng câu. Muốn đổi thì chạm lại vào ô đó.</p><ol class="slot-list">';
+  q.rows.forEach((row, i) => {
+    h += '<li class="slot-row"><p>' + (i + 1) + '. ' + esc(row) + '</p>' + renderSlot(q, answer, i, i === active ? 'Chọn một ý dưới đây' : 'Chưa chọn');
+    if (i === active) h += renderBank(q, answer);
+    if (state.quizChecked && !isSlotCorrect(q, answer, i)) h += '<p class="slot-right">Đúng là: ' + esc(q.correctAnswer[i]) + '</p>';
+    h += '</li>';
+  });
+  return h + '</ol>';
+}
+
+// Blanks are written (1), (2)... in q.passage
+function renderFill(q, answer) {
+  const text = esc(q.passage).replace(/\((\d)\)/g, (_, n) => {
+    const slot = n - 1;
+    const right = state.quizChecked && !isSlotCorrect(q, answer, slot) ? ' <strong class="slot-right">' + esc(q.correctAnswer[slot]) + '</strong>' : '';
+    return renderSlot(q, answer, slot, '(' + n + ')') + right;
+  });
+  return '<p class="q-guide">Chạm vào một từ để điền vào ô đang sáng. Muốn đổi thì chạm lại vào ô đó.</p>' + renderBank(q, answer) + '<p class="q-passage fill-passage">' + text + '</p>';
+}
+
+function toggleOption(i) {
+  if (state.quizChecked) return;
+  const picked = state.quizAnswers[state.quizIndex] || [];
+  const next = picked.includes(i) ? picked.filter(p => p !== i) : [...picked, i].sort((a, b) => a - b);
+  state.quizAnswers[state.quizIndex] = next.length ? next : null;
+  render();
+}
+
+function setSlot(slot, choice) {
+  const q = state.quizQuestions[state.quizIndex];
+  const next = q.correctAnswer.map((_, i) => (state.quizAnswers[state.quizIndex] || [])[i] ?? null);
+  next[slot] = choice;
+  state.quizAnswers[state.quizIndex] = next.some(c => c !== null) ? next : null;
+  render();
+}
+
+function setTrueFalse(row, choice) {
+  if (!state.quizChecked) setSlot(row, choice);
+}
+
+// Tapping a slot empties it and makes it the next one to fill
+function pickSlot(slot) {
+  if (state.quizChecked) return;
+  state.activeSlot = slot;
+  setSlot(slot, null);
+}
+
+function fillSlot(choice) {
+  if (state.quizChecked) return;
+  const slot = getActiveSlot(state.quizQuestions[state.quizIndex], state.quizAnswers[state.quizIndex] || []);
+  if (slot < 0) return;
+  state.activeSlot = null;
+  setSlot(slot, choice);
+}
+
+// For the list of wrong questions: only the slots the child got wrong, one per line
+function describeWrongSlots(q, answer, texts) {
+  return texts.map((text, i) => isSlotCorrect(q, answer, i) ? "" : "\n" + (q.rows ? q.rows[i] : "Ô (" + (i + 1) + ")") + " → " + text).join("");
+}
+
+function getCorrectText(q, answer) {
+  if (q.type === "multi") return q.correctAnswer.join("; ");
+  if (SLOT_TYPES.includes(q.type)) return describeWrongSlots(q, answer || [], q.correctAnswer);
+  return q.correctAnswer;
+}
+
 // Capital letters, punctuation and curly apostrophes do not count as mistakes
 function normalizeText(text) {
   return String(text).toLowerCase().replace(/[\u2018\u2019`]/g, "'").replace(/[.,?!]/g, "").replace(/\s+/g, " ").trim();
 }
 
 function getAnswerText(q, answer) {
-  if (answer === null) return q.type === "multiple-choice" ? "(chưa chọn)" : "(chưa nhập)";
+  if (answer === null) return q.type === "multiple-choice" || hasSeveralAnswers(q) ? "(chưa chọn)" : "(chưa nhập)";
   if (q.type === "multiple-choice") return q.options[answer];
   if (q.type === "order") return answer.map(i => q.words[i]).join(" ");
+  if (q.type === "multi") return answer.map(i => q.options[i]).join("; ");
+  if (SLOT_TYPES.includes(q.type)) return describeWrongSlots(q, answer, answer.map(i => getChoices(q)[i]));
   return answer;
 }
 
 function isAnswerCorrect(q, answer) {
   if (answer === null) return false;
   if (q.type === "multiple-choice") return q.options[answer] === q.correctAnswer;
+  if (q.type === "multi") return answer.length === q.correctAnswer.length && answer.every(i => q.correctAnswer.includes(q.options[i]));
+  if (SLOT_TYPES.includes(q.type)) return q.correctAnswer.every((_, i) => isSlotCorrect(q, answer, i));
   if (q.type === "text" || q.type === "order") {
     const given = normalizeText(getAnswerText(q, answer));
     return [q.correctAnswer, ...(q.accept || [])].some(a => normalizeText(a) === given);
@@ -869,6 +1029,11 @@ function checkAnswer() {
   }
   if (q.type === "multiple-choice" && state.quizAnswers[idx] === null) return;
   if (q.type === "order" && (state.quizAnswers[idx] || []).length < q.words.length) return;
+
+  if (hasSeveralAnswers(q)) {
+    const answer = state.quizAnswers[idx];
+    if (!answer || answer.includes(null)) return showFeedbackNote(q.type === "multi" ? "Con chọn ít nhất một ý nhé." : "Con làm hết các ô rồi mới kiểm tra nhé.");
+  }
 
   state.quizChecked = true;
 
@@ -909,12 +1074,20 @@ function checkAnswer() {
   }
 }
 
+function showFeedbackNote(text) {
+  const fb = document.getElementById("feedback");
+  if (!fb) return;
+  fb.className = "feedback show note";
+  fb.textContent = text;
+}
+
 function nextQuestion() {
   stopSpeech();
   if (state.quizIndex < state.quizQuestions.length - 1) {
     if (state.quizMode === "random") adaptRemainingQuestions();
     state.quizIndex++;
     state.quizChecked = false;
+    state.activeSlot = null;
     render();
   } else {
     finishQuiz();
@@ -1056,7 +1229,7 @@ function renderResult() {
       if (q.speak) h += '<div class="wrong-detail">Bài nghe: ' + esc(q.speak) + '</div>';
       if (q.passage) h += '<div class="wrong-detail">' + esc(q.passage) + '</div>';
       h += '<div class="wrong-detail">Con chọn: ' + esc(userAns) + '</div>';
-      h += '<div class="wrong-detail">Đáp án: <strong>' + esc(q.correctAnswer) + '</strong></div>';
+      h += '<div class="wrong-detail">Đáp án: <strong>' + esc(getCorrectText(q, w.userAnswer)) + '</strong></div>';
       h += '<div class="wrong-explain">' + esc(q.explanation) + '</div>';
       h += '</div>';
     });

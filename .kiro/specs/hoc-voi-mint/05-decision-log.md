@@ -15,6 +15,7 @@
 | D-11 | Khi nào một bài được tính hoàn thành | Làm xong là đạt, đúng ít nhất 50% | Đúng ít nhất 50% số câu của bài đó trong lượt luyện chủ đề | Trước đây làm sai hết vẫn tính là xong. Mốc 50% trùng với mốc "Khá tốt" ở màn hình kết quả | Hành trình, gợi ý bài tiếp theo | 2026-12-28 | duong-euro |
 | D-12 | Mở rộng sang nhiều môn, bắt đầu với đề cương HK1 Tin học 4 và Công nghệ 4 | Chỉ nhập câu hỏi vào môn Toán, tách thành app riêng, nhiều môn trong một app | Nhiều môn trong một app | Đề cương có nhiều câu tự luận nên mỗi bài gồm phần tự trả lời rồi xem đáp án, sau đó mới luyện câu hỏi. Mỗi môn là một lần gọi `addCourse()` | Data layer, trang chủ, màn hình Học, Tiến bộ | 2026-12-28 | duong-euro |
 | D-13 | Phần nghe của Tiếng Anh 4 | File ghi âm, giọng đọc có sẵn của trình duyệt | Giọng đọc có sẵn của trình duyệt | Không cần file âm thanh hay server. Máy không có giọng tiếng Anh thì hiện lời nhắn và lời bài nghe để bố mẹ đọc. App không chấm phần nói, bé nghe mẫu rồi nói theo | Màn hình học, làm bài, `data-english4.js` | 2026-12-29 | duong-euro |
+| D-14 | Đề cương Lịch sử và Địa lí 4 có câu đánh dấu nhiều ý, đúng/sai, nối cột, điền từ | Đổi hết thành chọn một đáp án, thêm dạng câu mới | Thêm bốn dạng `multi`, `true-false`, `match`, `fill` | Bé luyện đúng dạng trong đề cương. Phải đúng hết các ý mới tính đúng cả câu. Câu tự luận vẫn học bằng cách tự trả lời rồi xem đáp án | Làm bài, kết quả, `data-history4.js` | 2026-12-30 | duong-euro |
 
 ## Notes
 - D-04 trải qua 3 lần thay đổi: Comic Neue → Fredoka → Nunito, mỗi lần do phát hiện lỗi tiếng Việt

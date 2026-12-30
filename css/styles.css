@@ -352,6 +352,38 @@ h2 { font-size: 1.35rem; } h3 { font-size: 1.1rem; }
 .order-word { min-height:44px; padding:8px 16px; border:2px solid var(--border); border-radius:var(--r-sm); background:var(--card); color:var(--text); font-family:var(--font); font-size:1rem; font-weight:800; cursor:pointer; box-shadow:var(--shadow-sm); }
 .order-word:disabled { cursor:default; }
 
+/* ===== QUESTIONS WITH SEVERAL ANSWERS ===== */
+.q-guide { margin-bottom:12px; font-size:0.88rem; font-weight:700; color:var(--muted); line-height:1.5; }
+.choice-box { border-radius:10px; }
+.choice-box .ic, .choice-box svg { width:20px; height:20px; }
+.choice-note { display:block; font-size:0.78rem; font-weight:700; color:var(--green-dark); }
+.slot-list { list-style:none; display:flex; flex-direction:column; gap:12px; margin-bottom:14px; }
+.slot-row { padding:12px 14px; border:2px solid var(--border); border-radius:var(--r-md); font-weight:700; line-height:1.5; }
+.slot-row .slot, .tf-group { margin-top:10px; }
+.tf-group { display:flex; gap:10px; }
+.tf-btn { flex:1; min-height:44px; border:2px solid var(--border); border-radius:var(--r-sm); background:var(--card); color:var(--text); font-family:var(--font); font-size:1rem; font-weight:800; cursor:pointer; }
+.slot { width:100%; min-height:44px; padding:8px 12px; border:2px dashed var(--light); border-radius:var(--r-sm); background:var(--bg); color:var(--muted); font-family:var(--font); font-size:0.95rem; font-weight:700; line-height:1.4; text-align:left; cursor:pointer; }
+.slot.active { border-color:var(--primary); background:var(--primary-bg); box-shadow:0 0 0 3px rgba(59,130,246,0.18); }
+.slot.filled { border-style:solid; border-color:var(--primary); color:var(--text); }
+.tf-btn.selected { border-color:var(--primary); background:var(--primary); color:#FFF; }
+.slot.correct, .tf-btn.correct { border-style:solid; border-color:var(--green); background:#ECFDF5; color:#065F46; }
+.slot.wrong, .tf-btn.wrong { border-style:solid; border-color:var(--red); background:#FEF2F2; color:#991B1B; }
+.slot-right { margin-top:8px; font-size:0.9rem; font-weight:800; color:var(--green-dark); }
+.fill-passage { line-height:2.7; }
+.fill-passage .slot { display:inline-block; width:auto; min-width:76px; margin:0; padding:4px 12px; text-align:center; }
+.bank-word { text-align:left; line-height:1.4; }
+.slot-bank { margin:10px 0 14px; }
+.slot-row .slot-bank { margin-bottom:0; }
+.slot-row .bank-word { width:100%; font-size:0.95rem; font-weight:700; }
+.tf-btn:disabled, .slot:disabled { cursor:default; }
+.tf-btn:focus-visible, .slot:focus-visible { outline:3px solid var(--primary); outline-offset:2px; }
+.wrong-detail { white-space:pre-line; }
+.feedback.note { background:#FEF3C7; color:#92400E; border:2px solid #FDE68A; }
+[data-theme="dark"] .slot.correct, [data-theme="dark"] .tf-btn.correct { background:#064E3B; color:#6EE7B7; }
+[data-theme="dark"] .slot.wrong, [data-theme="dark"] .tf-btn.wrong { background:#450A0A; color:#FCA5A5; }
+[data-theme="dark"] .slot-right, [data-theme="dark"] .choice-note { color:var(--green-light); }
+[data-theme="dark"] .feedback.note { background:#451A03; color:#FDE68A; border-color:#78350F; }
+
 /* ===== UPLOAD ===== */
 .upload-desc { font-size:0.85rem; color:var(--muted); margin-bottom:12px; }
 .upload-area { position:relative; border:3px dashed var(--border); border-radius:var(--r-lg); padding:24px 16px; text-align:center; transition:border-color 0.2s, background 0.2s; margin-bottom:12px; }
